@@ -193,7 +193,7 @@
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                     Tambah Jadwal
                 </button>
-                <button onclick="cetakPDF()" class="btn btn-pdf d-flex align-items-center gap-2">
+                <button onclick="bukaModalCetakPDF()" class="btn btn-pdf d-flex align-items-center gap-2">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
                     Cetak PDF
                 </button>
@@ -282,6 +282,16 @@
     <script>
         // MASUKKAN URL GOOGLE SCRIPT API ANDA DI SINI
         const API_URL = 'https://script.google.com/macros/s/AKfycbyo_FHzY8TGsLFgEa11YjHZ9QDAP2APDrALH9r4muG7I-2FCTkDgD8IBEmfZ0lI0r5IMQ/exec';
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
 
         // 1. STATE & DATA INITIALIZATION
         let calendar;
@@ -444,19 +454,20 @@
                     const endDate = event.end ? new Date(event.end).toLocaleString('id-ID', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '-';
                     const jenis = event.jenis || event.extendedProps?.jenis || '';
                     const jenisBadge = jenis
-                        ? `<span class="badge rounded-pill" style="background:${getJenisColor(jenis)};font-size:0.75rem">${jenis}</span>`
+                        ? `<span class="badge rounded-pill" style="background:${getJenisColor(jenis)};font-size:0.75rem">${escapeHtml(jenis)}</span>`
                         : '<span class="text-muted small">-</span>';
 
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
-                        <th scope="row" class="px-3 fw-medium text-dark">${event.title}</th>
+                        <th scope="row" class="px-3 fw-medium text-dark">${escapeHtml(event.title)}</th>
                         <td class="px-3">${jenisBadge}</td>
                         <td class="px-3">${startDate}</td>
                         <td class="px-3">${endDate}</td>
                         <td class="px-3 text-center no-print">
-                            <button onclick="editDariTabel('${event.id}')" class="btn btn-sm btn-outline-primary fw-bold">Edit</button>
+                            <button class="btn btn-sm btn-outline-primary fw-bold btn-edit">Edit</button>
                         </td>
                     `;
+                    tr.querySelector('.btn-edit').addEventListener('click', () => editDariTabel(event.id));
                     tbody.appendChild(tr);
                 });
 
@@ -525,10 +536,20 @@
         function bukaModalKosong(startStr, endStr) {
             bukaModal();
             if(startStr.includes('T')) {
+                // week/day view — endStr sudah inklusif
                 document.getElementById('start').value = startStr.substring(0, 16);
                 if(endStr) document.getElementById('end').value = endStr.substring(0, 16);
             } else {
+                // month view — endStr eksklusif di FullCalendar, kurangi 1 hari
                 document.getElementById('start').value = startStr + 'T09:00';
+                if(endStr) {
+                    const endExclusive = new Date(endStr);
+                    endExclusive.setDate(endExclusive.getDate() - 1);
+                    const endInclusive = endExclusive.toISOString().split('T')[0];
+                    if(endInclusive !== startStr) {
+                        document.getElementById('end').value = endInclusive + 'T17:00';
+                    }
+                }
             }
         }
 
@@ -690,22 +711,103 @@
         }
 
         // 5. FUNGSI CETAK PDF
-        function cetakPDF() {
-            const elemenApp = document.getElementById('main-content');
-            elemenApp.classList.add('pdf-mode');
+        function bukaModalCetakPDF() {
+            Swal.fire({
+                title: 'Cetak Jadwal PDF',
+                html: `
+                    <div class="text-start">
+                        <label class="form-label fw-medium mb-1">Tanggal Mulai</label>
+                        <input type="date" id="pdf-start-date" class="form-control mb-3">
+                        <label class="form-label fw-medium mb-1">Tanggal Selesai</label>
+                        <input type="date" id="pdf-end-date" class="form-control">
+                    </div>
+                `,
+                confirmButtonText: 'Cetak PDF',
+                confirmButtonColor: '#2d4d84',
+                showCancelButton: true,
+                cancelButtonText: 'Batal',
+                preConfirm: () => {
+                    const start = document.getElementById('pdf-start-date').value;
+                    const end = document.getElementById('pdf-end-date').value;
+                    if (!start || !end) {
+                        Swal.showValidationMessage('Tanggal mulai dan selesai harus diisi');
+                        return false;
+                    }
+                    if (new Date(start) > new Date(end)) {
+                        Swal.showValidationMessage('Tanggal mulai tidak boleh setelah tanggal selesai');
+                        return false;
+                    }
+                    return { start, end };
+                }
+            }).then(result => {
+                if (result.isConfirmed) cetakPDF(result.value.start, result.value.end);
+            });
+        }
+
+        function cetakPDF(startDate, endDate) {
+            const startTs = new Date(startDate);
+            const endTs = new Date(endDate);
+            endTs.setHours(23, 59, 59, 999);
+
+            const filtered = [...eventsData]
+                .filter(ev => {
+                    const d = new Date(ev.start);
+                    return d >= startTs && d <= endTs;
+                })
+                .sort((a, b) => new Date(a.start) - new Date(b.start));
+
+            const fmt = (d) => new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' });
+            const fmtTime = (d) => new Date(d).toLocaleString('id-ID', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+
+            const rowsHtml = filtered.length === 0
+                ? `<tr><td colspan="5" style="padding:16px;text-align:center;color:#888;border:1px solid #dee2e6;">Tidak ada jadwal dalam rentang tanggal ini</td></tr>`
+                : filtered.map((ev, i) => {
+                    const jenis = ev.jenis || ev.extendedProps?.jenis || '-';
+                    return `<tr style="background:${i%2===0?'#fff':'#f8f9fa'}">
+                        <td style="padding:8px 10px;border:1px solid #dee2e6;text-align:center;">${i+1}</td>
+                        <td style="padding:8px 10px;border:1px solid #dee2e6;font-weight:500;">${escapeHtml(ev.title)}</td>
+                        <td style="padding:8px 10px;border:1px solid #dee2e6;">${escapeHtml(jenis)}</td>
+                        <td style="padding:8px 10px;border:1px solid #dee2e6;">${fmtTime(ev.start)}</td>
+                        <td style="padding:8px 10px;border:1px solid #dee2e6;">${ev.end ? fmtTime(ev.end) : '-'}</td>
+                    </tr>`;
+                }).join('');
+
+            const printEl = document.createElement('div');
+            printEl.style.cssText = 'font-family:Arial,sans-serif;padding:20px;background:white;';
+            printEl.innerHTML = `
+                <div style="text-align:center;border-bottom:2px solid #243d6a;padding-bottom:14px;margin-bottom:18px;">
+                    <h2 style="color:#1a2e50;margin:0 0 4px 0;font-size:20px;">PLANNER EVENT</h2>
+                    <p style="margin:0;font-size:13px;color:#555;">Dinas Kesehatan, Pengendalian Penduduk dan KB</p>
+                    <p style="margin:8px 0 0 0;font-size:12px;color:#777;">Periode: ${fmt(startDate)} s.d. ${fmt(endDate)}</p>
+                </div>
+                <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                    <thead>
+                        <tr style="background:#243d6a;color:white;">
+                            <th style="padding:9px 10px;border:1px solid #243d6a;width:5%;text-align:center;">No</th>
+                            <th style="padding:9px 10px;border:1px solid #243d6a;width:38%;text-align:left;">Aktivitas / Judul</th>
+                            <th style="padding:9px 10px;border:1px solid #243d6a;width:15%;text-align:left;">Jenis</th>
+                            <th style="padding:9px 10px;border:1px solid #243d6a;width:21%;text-align:left;">Tanggal Mulai</th>
+                            <th style="padding:9px 10px;border:1px solid #243d6a;width:21%;text-align:left;">Tanggal Selesai</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+                <p style="text-align:right;font-size:10px;color:#aaa;margin-top:14px;">Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>
+            `;
+            document.body.appendChild(printEl);
 
             const opt = {
-                margin:       10,
-                filename:     'Jadwal_Planner_Event.pdf',
-                image:        { type: 'jpeg', quality: 0.98 },
-                html2canvas:  { scale: 2, useCORS: true },
-                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                margin: 10,
+                filename: `Jadwal_${startDate}_sd_${endDate}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
 
             Swal.fire({ title: 'Menyiapkan PDF...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
 
-            html2pdf().set(opt).from(elemenApp).save().then(() => {
-                elemenApp.classList.remove('pdf-mode');
+            html2pdf().set(opt).from(printEl).save().then(() => {
+                document.body.removeChild(printEl);
                 Swal.close();
             });
         }
