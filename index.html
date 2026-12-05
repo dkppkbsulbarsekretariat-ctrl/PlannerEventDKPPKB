@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#243d6a">
+    <meta name="theme-color" content="#1a2e50">
     <link rel="icon" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,267 +12,465 @@
     <meta name="apple-mobile-web-app-title" content="Planner Event">
 
     <title>Planner Event - Dinas Kesehatan</title>
-    
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
-    
-    <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
-    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <style>
-        /* Background and Font Customization */
+        :root {
+            --navy-900: #12223f;
+            --navy-800: #1a2e50;
+            --navy-700: #243d6a;
+            --navy-600: #2d4d84;
+            --gold-500: #d4af37;
+            --gold-600: #b8962c;
+            --bg: #f3f5f9;
+            --surface: #ffffff;
+            --border: #e6e9f0;
+            --text: #1b2333;
+            --muted: #6b7385;
+            --radius: 16px;
+            --shadow-sm: 0 1px 2px rgba(18, 34, 63, .06);
+            --shadow: 0 1px 3px rgba(18, 34, 63, .06), 0 8px 24px rgba(18, 34, 63, .06);
+        }
+
+        * { -webkit-font-smoothing: antialiased; }
+
         body {
-            background-color: #243d6a;
-            font-family: 'Tajawal', sans-serif;
-            background-attachment: fixed;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            font-size: .94rem;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
         }
 
-        /* Warna Tombol Gold & Putih */
-        .btn-gold {
-            background-color: #D4AF37;
-            color: #ffffff;
-            border: 1px solid #c2a032;
-            transition: all 0.3s ease;
-            border-radius: 0.5rem !important;
+        /* ---------- Progress bar ---------- */
+        #top-progress {
+            position: fixed; top: 0; left: 0; height: 3px; width: 0;
+            background: linear-gradient(90deg, var(--gold-500), #f1d77a);
+            z-index: 2000; opacity: 0; transition: width .4s ease, opacity .3s ease;
         }
-        .btn-gold:hover {
-            background-color: #b5952f;
-            color: #ffffff;
-            box-shadow: 0 6px 12px rgba(0,0,0,0.15) !important;
-            transform: translateY(-1px);
-        }
-        
-        /* Warna Tombol PDF */
-        .btn-pdf {
-            background-color: #2d4d84;
-            color: #ffffff;
-            border: 1px solid #2d4d84;
-            transition: all 0.3s ease;
-            border-radius: 0.5rem !important;
-        }
-        .btn-pdf:hover {
-            background-color: #1f365c;
-            color: #ffffff;
-            box-shadow: 0 6px 12px rgba(0,0,0,0.15) !important;
-            transform: translateY(-1px);
-        }
+        #top-progress.active { opacity: 1; width: 75%; transition: width 6s cubic-bezier(.1,.6,.2,1), opacity .2s; }
+        #top-progress.done { opacity: 0; width: 100%; transition: width .25s ease, opacity .4s ease .2s; }
 
-        /* Efek melengkung & hover untuk semua Tombol */
-        .btn {
-            border-radius: 0.5rem !important;
-            transition: all 0.3s ease;
+        /* ---------- Header ---------- */
+        .app-header {
+            background:
+                radial-gradient(1200px 300px at 85% -50%, rgba(212,175,55,.18), transparent 60%),
+                linear-gradient(135deg, var(--navy-900), var(--navy-700));
+            color: #fff;
+            padding: 1.25rem 0 5.5rem;
         }
-        .btn:hover {
-            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
-            transform: translateY(-1px);
+        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+        .brand { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+        .brand-mark {
+            width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
+            display: grid; place-items: center;
+            background: rgba(212,175,55,.15); border: 1px solid rgba(212,175,55,.35);
         }
-        .btn-close:hover {
-            box-shadow: none !important;
-            transform: none !important;
+        .brand-title { font-weight: 800; font-size: 1.05rem; letter-spacing: .04em; text-transform: uppercase; line-height: 1.2; }
+        .brand-sub { font-size: .8rem; color: rgba(255,255,255,.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .clock {
+            text-align: right; padding: .45rem .9rem; border-radius: 12px;
+            background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1);
         }
+        #clock-time { font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; letter-spacing: .02em; color: #f1d77a; line-height: 1.2; }
+        #clock-date { font-size: .75rem; color: rgba(255,255,255,.7); }
 
-        /* Custom UI Kalender */
-        .fc .fc-button-primary {
-            background-color: #D4AF37 !important;
-            border-color: #D4AF37 !important;
-            color: #ffffff !important;
-            border-radius: 0.5rem !important;
-            text-transform: capitalize;
-            transition: all 0.3s ease !important;
-            margin: 0 4px !important;
-        }
-        .fc .fc-button-primary:hover {
-            background-color: #b5952f !important;
-            box-shadow: 0 6px 12px rgba(0,0,0,0.15) !important;
-            transform: translateY(-1px);
-        }
-        .fc .fc-button-primary:not(:disabled):active, .fc .fc-button-primary:not(:disabled).fc-button-active {
-            background-color: #9c8026 !important;
-        }
-        
-        /* Warna Khusus Tombol Hari Ini */
-        .fc .fc-today-button {
-            background-color: #2d7a4a !important;
-            border-color: #2d7a4a !important;
-        }
-        .fc .fc-today-button:hover {
-            background-color: #23613a !important;
-            border-color: #23613a !important;
-        }
-        .fc .fc-today-button:not(:disabled):active, .fc .fc-today-button:not(:disabled).fc-button-active {
-            background-color: #1a492c !important;
-        }
+        .hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-top: 2rem; }
+        .hero h1 { font-size: 1.75rem; font-weight: 800; margin: 0 0 .25rem; letter-spacing: -.01em; }
+        .hero p { margin: 0; color: rgba(255,255,255,.7); }
 
-        .fc-theme-standard th {
-            padding: 8px 0;
-            background-color: #f8f9fa;
-        }
+        /* ---------- Buttons ---------- */
+        .btn { border-radius: 10px; font-weight: 600; transition: all .2s ease; display: inline-flex; align-items: center; gap: .5rem; justify-content: center; }
+        .btn:focus-visible { box-shadow: 0 0 0 3px rgba(212,175,55,.45) !important; }
+        .btn-gold { background: var(--gold-500); border: 1px solid var(--gold-500); color: #1a1405; }
+        .btn-gold:hover, .btn-gold:focus { background: var(--gold-600); border-color: var(--gold-600); color: #1a1405; }
+        .btn-gold:disabled { background: var(--gold-500); border-color: var(--gold-500); color: #1a1405; opacity: .7; }
+        .btn-glass { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); color: #fff; }
+        .btn-glass:hover { background: rgba(255,255,255,.16); color: #fff; }
+        .btn-navy { background: var(--navy-700); border: 1px solid var(--navy-700); color: #fff; }
+        .btn-navy:hover { background: var(--navy-800); color: #fff; }
+        .btn-soft { background: #f1f3f8; border: 1px solid transparent; color: var(--text); }
+        .btn-soft:hover { background: #e7eaf2; }
+        .btn-icon { width: 34px; height: 34px; padding: 0; border-radius: 9px; }
+        .btn-danger-soft { background: #fdecec; color: #c0392b; border: 1px solid transparent; }
+        .btn-danger-soft:hover { background: #f9d6d6; color: #a93226; }
+        .spin { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
 
-        /* Mode Cetak PDF */
-        .pdf-mode .no-print {
-            display: none !important;
+        /* ---------- Layout ---------- */
+        .app-main { margin-top: -4rem; flex: 1; }
+        .card-x {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); box-shadow: var(--shadow);
         }
-        .pdf-mode {
-            padding: 20px;
+        .card-x-header {
+            display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+            padding: 1.1rem 1.25rem; border-bottom: 1px solid var(--border);
         }
-        
-        .main-container {
-            flex: 1;
-        }
+        .card-x-title { font-size: 1rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: .5rem; }
+        .card-x-body { padding: 1.25rem; }
 
-        /* Fix overflow teks event di kalender */
-        .fc-daygrid-event {
-            overflow: hidden !important;
-            border-radius: 4px !important;
+        /* ---------- Stats ---------- */
+        .stat { padding: 1.1rem 1.2rem; display: flex; align-items: center; gap: .9rem; height: 100%; }
+        .stat-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
+        .stat-label { font-size: .78rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+        .stat-value { font-size: 1.6rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+        /* ---------- Agenda ---------- */
+        .agenda-list { display: flex; flex-direction: column; gap: .35rem; }
+        .agenda-item {
+            display: flex; align-items: center; gap: .8rem; padding: .65rem; border-radius: 12px;
+            cursor: pointer; transition: background .15s ease; border: 1px solid transparent; text-align: left;
+            background: transparent; width: 100%;
         }
-        .fc-daygrid-event .fc-event-title-container {
-            overflow: hidden;
-            min-width: 0;
+        .agenda-item:hover { background: #f6f8fc; }
+        .agenda-item.soon { background: #fffaeb; border-color: #f6e7b0; }
+        .agenda-date {
+            width: 46px; flex-shrink: 0; text-align: center; border-radius: 10px; padding: .3rem 0;
+            background: #f1f3f8; line-height: 1.1;
         }
-        .fc-daygrid-event .fc-event-title {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            font-size: 0.78rem;
-            font-weight: 500;
-            padding: 1px 2px;
+        .agenda-date .d { display: block; font-weight: 800; font-size: 1.05rem; }
+        .agenda-date .m { display: block; font-size: .68rem; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+        .agenda-body { min-width: 0; flex: 1; }
+        .agenda-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .agenda-meta { font-size: .78rem; color: var(--muted); display: flex; align-items: center; gap: .4rem; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+        .rel { font-size: .72rem; font-weight: 700; padding: .2rem .5rem; border-radius: 999px; white-space: nowrap; background: #eef1f7; color: var(--navy-600); }
+        .rel.soon { background: #fbeec2; color: #8a6a0c; }
+        .rel.live { background: #dcf5e7; color: #1e7a4a; }
+
+        /* ---------- Chips ---------- */
+        .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+        .chip {
+            display: inline-flex; align-items: center; gap: .4rem; padding: .32rem .7rem; border-radius: 999px;
+            border: 1px solid var(--border); background: #fff; font-size: .8rem; font-weight: 600; color: var(--text);
+            cursor: pointer; transition: all .15s ease;
         }
-        .fc-daygrid-event .fc-event-time {
-            font-size: 0.75rem;
-            white-space: nowrap;
-            flex-shrink: 0;
+        .chip:hover { border-color: #cfd5e2; }
+        .chip.active { background: var(--navy-700); border-color: var(--navy-700); color: #fff; }
+        .chip .count { color: var(--muted); font-weight: 600; }
+        .chip.active .count { color: rgba(255,255,255,.7); }
+
+        /* ---------- Table ---------- */
+        .search-wrap { position: relative; }
+        .search-wrap svg { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+        .search-wrap input { padding-left: 2.3rem; }
+        .form-control, .form-select {
+            border-radius: 10px; border-color: var(--border); padding: .55rem .8rem; font-size: .9rem;
         }
-        .fc-daygrid-body,
-        .fc-scrollgrid {
-            overflow: hidden !important;
+        .form-control:focus, .form-select:focus { border-color: var(--gold-500); box-shadow: 0 0 0 3px rgba(212,175,55,.2); }
+        .form-label { font-weight: 600; font-size: .85rem; margin-bottom: .35rem; }
+
+        .table-x { margin: 0; }
+        .table-x thead th {
+            background: #fafbfd; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em;
+            font-weight: 700; padding: .8rem 1rem; border-bottom: 1px solid var(--border); white-space: nowrap;
         }
-        .fc-h-event {
-            overflow: hidden !important;
+        .table-x tbody td { padding: .85rem 1rem; border-bottom: 1px solid #f0f2f6; vertical-align: middle; }
+        .table-x tbody tr { transition: background .12s; }
+        .table-x tbody tr:hover { background: #fafbfe; }
+        .table-x tbody tr:last-child td { border-bottom: 0; }
+        .ev-title { font-weight: 600; display: flex; align-items: center; gap: .6rem; }
+        .ev-bar { width: 4px; height: 28px; border-radius: 4px; flex-shrink: 0; }
+        .ev-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .ev-date small { display: block; color: var(--muted); font-size: .76rem; }
+        .badge-soft { font-weight: 600; font-size: .75rem; padding: .3rem .6rem; border-radius: 999px; display: inline-block; }
+        .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
+        .empty svg { color: #c3c9d6; margin-bottom: .6rem; }
+
+        .skeleton { height: 14px; border-radius: 6px; background: linear-gradient(90deg, #eef1f6 25%, #f6f8fb 50%, #eef1f6 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+        @keyframes shimmer { to { background-position: -200% 0; } }
+
+        .pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .6rem; padding: .9rem 1.25rem; border-top: 1px solid var(--border); }
+        .pager .pagination { margin: 0; gap: 4px; }
+        .pager .page-link { border: none; border-radius: 8px !important; color: var(--text); font-weight: 600; min-width: 32px; text-align: center; }
+        .pager .page-item.active .page-link { background: var(--navy-700); color: #fff; }
+        .pager .page-item.disabled .page-link { background: transparent; color: #c3c9d6; }
+
+        /* ---------- FullCalendar ---------- */
+        .fc {
+            --fc-border-color: var(--border);
+            --fc-today-bg-color: rgba(212,175,55,.07);
+            --fc-neutral-bg-color: #fafbfd;
+            --fc-list-event-hover-bg-color: #f6f8fc;
+            --fc-event-border-color: transparent;
+            --fc-small-font-size: .78rem;
         }
-        .fc-h-event .fc-event-main {
-            overflow: hidden;
-            min-width: 0;
+        .fc .fc-toolbar { flex-wrap: wrap; gap: .6rem; }
+        .fc .fc-toolbar.fc-header-toolbar { margin-bottom: 1rem; }
+        .fc .fc-toolbar-title { font-size: 1.15rem; font-weight: 800; text-transform: capitalize; }
+        .fc .fc-button-group { background: #f1f3f8; padding: 3px; border-radius: 11px; gap: 2px; }
+        .fc .fc-button {
+            background: transparent !important; border: none !important; color: var(--text) !important;
+            font-weight: 600; font-size: .82rem; padding: .38rem .8rem; border-radius: 8px !important;
+            box-shadow: none !important; text-transform: capitalize;
         }
-        .fc-h-event .fc-event-main-frame {
-            display: flex;
-            overflow: hidden;
-            min-width: 0;
+        .fc .fc-button:hover { background: rgba(255,255,255,.7) !important; }
+        .fc .fc-button-active { background: #fff !important; color: var(--navy-700) !important; box-shadow: var(--shadow-sm) !important; }
+        .fc .fc-today-button { background: var(--navy-700) !important; color: #fff !important; }
+        .fc .fc-today-button:disabled { opacity: .45; }
+        .fc .fc-scrollgrid { border-radius: 12px; overflow: hidden; }
+        .fc-theme-standard th { background: #fafbfd; }
+        .fc .fc-col-header-cell-cushion { text-transform: uppercase; font-size: .7rem; letter-spacing: .06em; color: var(--muted); font-weight: 700; padding: 10px 4px; text-decoration: none; }
+        .fc .fc-daygrid-day-number { font-size: .8rem; font-weight: 600; color: var(--text); text-decoration: none; padding: 6px 8px; }
+        .fc .fc-day-today .fc-daygrid-day-number { background: var(--navy-700); color: #fff; border-radius: 999px; min-width: 26px; text-align: center; margin: 4px; padding: 3px 6px; }
+        .fc .fc-day-other .fc-daygrid-day-number { color: #b6bccb; }
+        .fc .fc-daygrid-more-link { font-size: .75rem; font-weight: 700; color: var(--navy-600); }
+        .fc .fc-list { border-radius: 12px; overflow: hidden; }
+        .fc .fc-list-day-cushion { background: #fafbfd; }
+        .fc .fc-list-day-text, .fc .fc-list-day-side-text { color: var(--text); text-decoration: none; font-weight: 700; text-transform: capitalize; }
+        .fc a { color: inherit; }
+
+        .fc-daygrid-event { overflow: hidden !important; border-radius: 6px !important; padding: 1px 3px; margin-top: 2px !important; }
+        .fc-daygrid-event .fc-event-title-container { overflow: hidden; min-width: 0; }
+        .fc-daygrid-event .fc-event-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .76rem; font-weight: 600; }
+        .fc-daygrid-event .fc-event-time { font-size: .72rem; white-space: nowrap; flex-shrink: 0; }
+        .fc-daygrid-body, .fc-scrollgrid { overflow: hidden !important; }
+        .fc-h-event { overflow: hidden !important; }
+        .fc-h-event .fc-event-main { overflow: hidden; min-width: 0; }
+        .fc-h-event .fc-event-main-frame { display: flex; overflow: hidden; min-width: 0; }
+        .fc-timegrid-event { border-radius: 6px !important; }
+        .fc-event { cursor: pointer; }
+
+        /* ---------- Modal & Swal ---------- */
+        .modal-content { border: none; border-radius: 18px; box-shadow: 0 20px 60px rgba(18,34,63,.25); }
+        .modal-header { border-bottom: 1px solid var(--border); padding: 1.1rem 1.4rem; }
+        .modal-body { padding: 1.4rem; }
+        .modal-footer { border-top: 1px solid var(--border); padding: 1rem 1.4rem; }
+        .modal-icon { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: #fbf3d9; color: var(--gold-600); }
+        .swal2-popup { font-family: inherit !important; border-radius: 18px !important; }
+        .swal2-title { font-size: 1.2rem !important; }
+        .swal2-actions { gap: .5rem; }
+        .swal2-toast { box-shadow: var(--shadow) !important; border-radius: 12px !important; }
+
+        .install-btn { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 1050; border-radius: 999px; padding: .7rem 1.2rem; box-shadow: 0 10px 30px rgba(18,34,63,.25); }
+
+        footer { color: var(--muted); font-size: .78rem; }
+
+        @media (max-width: 767.98px) {
+            .app-header { padding-bottom: 4.75rem; }
+            .hero h1 { font-size: 1.35rem; }
+            .clock { display: none; }
+            .stat { padding: .9rem; gap: .7rem; }
+            .stat-icon { width: 38px; height: 38px; }
+            .stat-value { font-size: 1.3rem; }
+            .card-x-body { padding: 1rem; }
+            .fc .fc-toolbar-title { font-size: 1rem; }
+            .fc .fc-toolbar.fc-header-toolbar { justify-content: center; }
         }
     </style>
 </head>
-<body class="py-4">
+<body>
+    <div id="top-progress"></div>
 
-    <div id="main-content" class="container bg-white rounded-4 shadow p-4 p-md-5 mb-4 main-container">
-        
-        <div class="text-center mb-3 no-print">
-            <span id="top-realtime-clock" class="badge bg-dark border border-warning text-warning fs-5 shadow-sm px-4 py-2"></span>
+    <!-- HEADER -->
+    <header class="app-header">
+        <div class="container-xl">
+            <div class="topbar">
+                <div class="brand">
+                    <div class="brand-mark">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d4af37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    </div>
+                    <div style="min-width:0">
+                        <div class="brand-title">Planner Event</div>
+                        <div class="brand-sub">Dinas Kesehatan, Pengendalian Penduduk dan KB</div>
+                    </div>
+                </div>
+                <div class="clock" aria-live="off">
+                    <div id="clock-time">--:--:--</div>
+                    <div id="clock-date"></div>
+                </div>
+            </div>
+
+            <div class="hero">
+                <div>
+                    <h1 id="greeting">Selamat Datang</h1>
+                    <p>Kelola dan pantau seluruh jadwal kegiatan dalam satu tempat.</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button id="btn-refresh" onclick="loadEvents()" class="btn btn-glass">
+                        <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        Muat Ulang
+                    </button>
+                    <button onclick="bukaModal()" class="btn btn-gold">
+                        <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 4v16m8-8H4"/></svg>
+                        Tambah Jadwal
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container-xl app-main pb-4">
+
+        <!-- STATS -->
+        <div class="row g-3 mb-3">
+            <div class="col-6 col-lg-3">
+                <div class="card-x stat">
+                    <div class="stat-icon" style="background:#e8eefb;color:#2d4d84">
+                        <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                    </div>
+                    <div><div class="stat-label">Total Jadwal</div><div class="stat-value" id="stat-total">–</div></div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="card-x stat">
+                    <div class="stat-icon" style="background:#fbf3d9;color:#b8962c">
+                        <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <div><div class="stat-label">Hari Ini</div><div class="stat-value" id="stat-today">–</div></div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="card-x stat">
+                    <div class="stat-icon" style="background:#dcf5e7;color:#1e7a4a">
+                        <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                    </div>
+                    <div><div class="stat-label">7 Hari ke Depan</div><div class="stat-value" id="stat-week">–</div></div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="card-x stat">
+                    <div class="stat-icon" style="background:#efe9fd;color:#6d4bd1">
+                        <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    </div>
+                    <div><div class="stat-label">Bulan Ini</div><div class="stat-value" id="stat-month">–</div></div>
+                </div>
+            </div>
         </div>
 
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 border-bottom pb-3 gap-3">
-            <div>
-                <h1 class="h2 fw-bold d-flex align-items-center gap-2 mb-1" style="color: #1a2e50;">
-                    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                    PLANNER EVENT
-                </h1>
-                <p class="text-secondary mb-0">Dinas Kesehatan, Pengendalian Penduduk dan KB</p>
+        <!-- CALENDAR + AGENDA -->
+        <div class="row g-3 mb-3">
+            <div class="col-lg-8">
+                <div class="card-x h-100">
+                    <div class="card-x-body">
+                        <div id="calendar"></div>
+                    </div>
+                </div>
             </div>
-            
-            <div class="d-flex flex-wrap gap-2 no-print">
-                <button onclick="loadEvents()" class="btn btn-gold d-flex align-items-center gap-2">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                    Muat Ulang
-                </button>
-                <button onclick="bukaModal()" class="btn btn-gold d-flex align-items-center gap-2">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                    Tambah Jadwal
-                </button>
+            <div class="col-lg-4 d-flex flex-column gap-3">
+                <div class="card-x">
+                    <div class="card-x-header">
+                        <h2 class="card-x-title">
+                            <svg width="18" height="18" fill="none" stroke="#d4af37" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                            Agenda Mendatang
+                        </h2>
+                        <span class="text-muted small" id="agenda-count"></span>
+                    </div>
+                    <div class="card-x-body pt-2 pb-3 px-2">
+                        <div id="agenda-list" class="agenda-list"></div>
+                    </div>
+                </div>
+                <div class="card-x">
+                    <div class="card-x-header">
+                        <h2 class="card-x-title">Jenis Kegiatan</h2>
+                        <span class="text-muted small">Klik untuk menyaring</span>
+                    </div>
+                    <div class="card-x-body">
+                        <div id="jenis-chips" class="chips"></div>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <div id="notif-container" class="no-print"></div>
-
-        <div id="calendar" class="mb-5 position-relative z-0"></div>
-
-        <div class="mt-5 border-top pt-4">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 gap-3">
-                <div class="d-flex align-items-center gap-3">
-                    <h2 class="h4 fw-bold text-dark mb-0">Daftar Jadwal</h2>
-                    <button onclick="bukaModalCetakPDF()" class="btn btn-pdf btn-sm d-flex align-items-center gap-2 no-print">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+        <!-- TABLE -->
+        <div class="card-x">
+            <div class="card-x-header">
+                <div class="d-flex align-items-center gap-2">
+                    <h2 class="card-x-title">Daftar Jadwal</h2>
+                    <span class="badge-soft" style="background:#eef1f7;color:var(--navy-600)" id="table-count">0</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <div class="search-wrap">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
+                        <input type="search" id="live-search" class="form-control" placeholder="Cari aktivitas atau jenis..." style="min-width:240px" aria-label="Cari jadwal">
+                    </div>
+                    <button onclick="bukaModalCetakPDF()" class="btn btn-navy">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                         Cetak PDF
                     </button>
                 </div>
-
-                <div class="w-100 no-print" style="max-width: 300px;">
-                    <input type="text" id="live-search" class="form-control" placeholder="Cari aktivitas secara Live...">
-                </div>
             </div>
-
-            <div class="table-responsive border rounded shadow-sm">
-                <table class="table table-striped table-hover mb-0 align-middle">
-                    <thead class="table-light text-uppercase" style="font-size: 0.85rem;">
+            <div class="table-responsive">
+                <table class="table table-x">
+                    <thead>
                         <tr>
-                            <th scope="col" class="py-3 px-3">Aktivitas / Judul</th>
-                            <th scope="col" class="py-3 px-3">Jenis</th>
-                            <th scope="col" class="py-3 px-3">Tanggal Mulai</th>
-                            <th scope="col" class="py-3 px-3">Tanggal Selesai</th>
-                            <th scope="col" class="py-3 px-3 text-center no-print">Aksi</th>
+                            <th scope="col">Aktivitas</th>
+                            <th scope="col">Jenis</th>
+                            <th scope="col">Mulai</th>
+                            <th scope="col">Selesai</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="text-end">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody id="table-body">
-                        </tbody>
+                    <tbody id="table-body"></tbody>
                 </table>
-                <div id="empty-state" class="p-5 text-center text-muted d-none">
-                    Tidak ada jadwal yang cocok.
+                <div id="empty-state" class="empty d-none">
+                    <svg width="44" height="44" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    <div class="fw-semibold text-dark">Tidak ada jadwal yang cocok</div>
+                    <div class="small">Coba ubah kata kunci atau filter jenis kegiatan.</div>
                 </div>
             </div>
             <div id="pagination-container"></div>
         </div>
-    </div>
+    </main>
 
-    <footer class="text-center pb-3 mt-auto">
-        <small class="fw-medium" style="color: #b03030;">Mr.A CODE DEVELOPMENT</small>
+    <footer class="text-center py-3">
+        Mr.A CODE DEVELOPMENT
     </footer>
 
+    <!-- MODAL FORM -->
     <div class="modal fade" id="modal-form" tabindex="-1" aria-labelledby="modal-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg">
-                <div class="modal-header bg-light">
-                    <h5 class="modal-title fw-bold text-dark" id="modal-title">Tambah Jadwal Baru</h5>
-                    <button type="button" class="btn-close" onclick="tutupModal()" aria-label="Close"></button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="modal-icon">
+                            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        </div>
+                        <h5 class="modal-title fw-bold" id="modal-title">Tambah Jadwal Baru</h5>
+                    </div>
+                    <button type="button" class="btn-close" onclick="tutupModal()" aria-label="Tutup"></button>
                 </div>
                 <form id="event-form">
                     <div class="modal-body">
                         <input type="hidden" id="event-id">
                         <div class="mb-3">
-                            <label for="title" class="form-label fw-medium">Nama Aktivitas</label>
+                            <label for="title" class="form-label">Nama Aktivitas</label>
                             <input type="text" name="title" id="title" class="form-control" placeholder="Contoh: Rapat Mingguan" required>
                         </div>
                         <div class="mb-3">
-                            <label for="jenis" class="form-label fw-medium">Jenis Kegiatan</label>
-                            <input type="text" name="jenis" id="jenis" class="form-control" placeholder="Contoh: Rapat, Perjalanan Dinas, Pelatihan...">
+                            <label for="jenis" class="form-label">Jenis Kegiatan</label>
+                            <input type="text" name="jenis" id="jenis" class="form-control" list="jenis-options" placeholder="Contoh: Rapat, Perjalanan Dinas, Pelatihan..." autocomplete="off">
+                            <datalist id="jenis-options"></datalist>
                         </div>
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="start" class="form-label fw-medium">Waktu Mulai</label>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="start" class="form-label">Waktu Mulai</label>
                                 <input type="datetime-local" name="start" id="start" class="form-control" required>
                             </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="end" class="form-label fw-medium">Waktu Selesai</label>
+                            <div class="col-md-6">
+                                <label for="end" class="form-label">Waktu Selesai <span class="text-muted fw-normal">(opsional)</span></label>
                                 <input type="datetime-local" name="end" id="end" class="form-control">
                             </div>
                         </div>
                     </div>
-                    <div class="modal-footer d-flex justify-content-between">
-                        <button type="button" id="btn-hapus" onclick="hapusJadwal()" class="btn btn-danger d-none">Hapus</button>
-                        <button type="submit" class="btn btn-gold flex-grow-1 ms-2">Simpan Jadwal</button>
+                    <div class="modal-footer d-flex gap-2">
+                        <button type="button" id="btn-hapus" onclick="hapusJadwal()" class="btn btn-danger-soft d-none">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            Hapus
+                        </button>
+                        <button type="button" class="btn btn-soft ms-auto" onclick="tutupModal()">Batal</button>
+                        <button type="submit" class="btn btn-gold px-4">Simpan Jadwal</button>
                     </div>
                 </form>
             </div>
@@ -286,7 +484,7 @@
         const API_URL = 'https://script.google.com/macros/s/AKfycbyo_FHzY8TGsLFgEa11YjHZ9QDAP2APDrALH9r4muG7I-2FCTkDgD8IBEmfZ0lI0r5IMQ/exec';
 
         function escapeHtml(str) {
-            if (!str) return '';
+            if (str === null || str === undefined) return '';
             return String(str)
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
@@ -295,12 +493,16 @@
                 .replace(/'/g, '&#039;');
         }
 
-        // 1. STATE & DATA INITIALIZATION
+        // ================= 1. STATE =================
         let calendar;
         let eventModal;
         let eventsData = [];
         let currentPage = 1;
+        let activeJenis = null;
+        let isLoading = false;
+        let firstLoad = true;
         const ITEMS_PER_PAGE = 10;
+        const DAY_MS = 24 * 60 * 60 * 1000;
 
         const JENIS_PALETTE = ['#3B82F6','#10B981','#8B5CF6','#EF4444','#F59E0B','#EC4899','#06B6D4','#84CC16','#F97316','#6366F1'];
 
@@ -313,128 +515,311 @@
             return JENIS_PALETTE[Math.abs(hash) % JENIS_PALETTE.length];
         }
 
-        // 2. INISIALISASI FULLCALENDAR & BOOTSTRAP
+        const getJenis = (ev) => (ev.jenis || ev.extendedProps?.jenis || '').trim();
+
+        // ================= SWAL PRESETS =================
+        const Modal = Swal.mixin({
+            buttonsStyling: false,
+            customClass: { confirmButton: 'btn btn-gold px-4', cancelButton: 'btn btn-soft px-4' },
+            reverseButtons: true
+        });
+        const Toast = Swal.mixin({
+            toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, timerProgressBar: true
+        });
+
+        // ================= HELPERS WAKTU =================
+        const fmtDateTime = (d) => new Date(d).toLocaleString('id-ID', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+        const fmtDay = (d) => new Date(d).toLocaleDateString('id-ID', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+        const fmtTime = (d) => new Date(d).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' });
+
+        function getRange(ev) {
+            const start = new Date(ev.start);
+            const end = ev.end ? new Date(ev.end) : new Date(start);
+            return { start, end };
+        }
+
+        function getStatus(ev, now = new Date()) {
+            const { start, end } = getRange(ev);
+            if (now < start) return 'upcoming';
+            if (now <= end) return 'live';
+            return 'done';
+        }
+
+        function relativeText(ev, now = new Date()) {
+            const { start } = getRange(ev);
+            if (getStatus(ev, now) === 'live') return 'Berlangsung';
+            const diff = start - now;
+            const mins = Math.floor(diff / 60000);
+            if (mins < 60) return `${Math.max(mins, 1)} menit lagi`;
+            const hours = Math.floor(mins / 60);
+            if (hours < 24) return `${hours} jam lagi`;
+            const days = Math.floor(hours / 24);
+            return days === 1 ? 'Besok' : `${days} hari lagi`;
+        }
+
+        // ================= 2. INISIALISASI =================
         document.addEventListener('DOMContentLoaded', function() {
             eventModal = new bootstrap.Modal(document.getElementById('modal-form'));
 
-            var calendarEl = document.getElementById('calendar');
-            calendar = new FullCalendar.Calendar(calendarEl, {
-                initialView: 'dayGridMonth',
-                headerToolbar: {
-                    left: 'prev today next',
-                    center: 'title',
-                    right: 'dayGridMonth,timeGridWeek,timeGridDay'
-                },
-                buttonText: {
-                    today: 'Hari Ini',
-                    month: 'Bulan',
-                    week: 'Minggu',
-                    day: 'Hari'
-                },
+            const isMobile = window.innerWidth < 768;
+            calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
+                initialView: isMobile ? 'listWeek' : 'dayGridMonth',
+                headerToolbar: isMobile
+                    ? { left: 'prev,next', center: 'title', right: 'today' }
+                    : { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,listWeek' },
+                footerToolbar: isMobile ? { center: 'dayGridMonth,listWeek' } : false,
+                buttonText: { today: 'Hari Ini', month: 'Bulan', week: 'Minggu', day: 'Hari', list: 'Agenda' },
                 locale: 'id',
-                events: eventsData,
+                height: 'auto',
+                dayMaxEvents: 3,
+                moreLinkText: (n) => `+${n} lagi`,
+                allDayText: 'Seharian',
+                noEventsText: 'Tidak ada jadwal pada periode ini',
+                eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+                events: [],
                 selectable: true,
-                editable: true, 
-                
-                select: function(info) {
-                    bukaModalKosong(info.startStr, info.endStr);
-                },
-                
-                eventClick: function(info) {
-                    bukaModalEdit(info.event);
-                },
+                editable: true,
 
-                eventDrop: function(info) {
-                    updateEventData(info.event);
-                },
-                eventResize: function(info) {
-                    updateEventData(info.event);
-                },
-
-                eventDidMount: function(info) {
-                    info.el.setAttribute('title', info.event.title);
-                    info.el.style.cursor = 'pointer';
+                select: (info) => bukaModalKosong(info.startStr, info.endStr),
+                eventClick: (info) => bukaModalEdit(info.event),
+                eventDrop: (info) => updateEventData(info.event),
+                eventResize: (info) => updateEventData(info.event),
+                eventDidMount: (info) => {
+                    const jenis = getJenis(info.event);
+                    info.el.setAttribute('title', jenis ? `${info.event.title} — ${jenis}` : info.event.title);
                 }
             });
             calendar.render();
-            
-            // Panggil data dari server saat pertama kali dimuat
+
+            renderSkeleton();
             loadEvents();
 
-            // Mulai jam realtime
-            updateRealtimeClock();
-            setInterval(updateRealtimeClock, 1000);
+            updateClock();
+            setInterval(updateClock, 1000);
+            // Segarkan status relatif (mis. "2 jam lagi") setiap menit
+            setInterval(() => { if (eventsData.length) { renderAgenda(); renderStats(); } }, 60000);
         });
 
-        // FUNGSI WAKTU REALTIME
-        function updateRealtimeClock() {
-            const clockEl = document.getElementById('top-realtime-clock');
-            if (clockEl) {
-                const now = new Date();
-                const timeString = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                clockEl.textContent = timeString;
+        // ================= JAM & SAPAAN =================
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock-time').textContent =
+                now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('clock-date').textContent =
+                now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+            const h = now.getHours();
+            const sapa = h < 11 ? 'Pagi' : h < 15 ? 'Siang' : h < 18 ? 'Sore' : 'Malam';
+            const g = document.getElementById('greeting');
+            const text = `Selamat ${sapa}`;
+            if (g.textContent !== text) g.textContent = text;
+        }
+
+        // ================= LOADING STATE =================
+        function setLoading(on) {
+            isLoading = on;
+            const bar = document.getElementById('top-progress');
+            const btn = document.getElementById('btn-refresh');
+            btn.disabled = on;
+            btn.querySelector('svg').classList.toggle('spin', on);
+            if (on) {
+                bar.classList.remove('done');
+                void bar.offsetWidth;
+                bar.classList.add('active');
+            } else {
+                bar.classList.remove('active');
+                bar.classList.add('done');
             }
         }
 
-        // FUNGSI NOTIFIKASI HITUNG MUNDUR
-        function checkCountdownNotifications() {
-            const notifContainer = document.getElementById('notif-container');
-            notifContainer.innerHTML = '';
-            
-            const now = new Date();
-            const twoDaysInMs = 2 * 24 * 60 * 60 * 1000;
-
-            eventsData.forEach(event => {
-                const eventDate = new Date(event.start);
-                const timeDiff = eventDate - now;
-
-                if (timeDiff > 0 && timeDiff <= twoDaysInMs) {
-                    const days = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
-                    const hours = Math.floor((timeDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                    
-                    let timeText = days > 0 ? `${days} hari ${hours} jam` : `${hours} jam`;
-
-                    const alertHtml = `
-                        <div class="alert alert-warning alert-dismissible fade show border-warning shadow-sm" role="alert">
-                            <strong><svg width="20" height="20" class="d-inline mb-1 me-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> Peringatan Jadwal!</strong> 
-                            Aktivitas "<b>${event.title}</b>" akan dilaksanakan dalam waktu ${timeText}.
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    `;
-                    notifContainer.insertAdjacentHTML('beforeend', alertHtml);
-                }
-            });
+        function renderSkeleton() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = Array.from({ length: 5 }).map(() => `
+                <tr>
+                    <td><div class="skeleton" style="width:70%"></div></td>
+                    <td><div class="skeleton" style="width:60px"></div></td>
+                    <td><div class="skeleton" style="width:110px"></div></td>
+                    <td><div class="skeleton" style="width:110px"></div></td>
+                    <td><div class="skeleton" style="width:70px"></div></td>
+                    <td></td>
+                </tr>`).join('');
+            document.getElementById('agenda-list').innerHTML = Array.from({ length: 3 }).map(() => `
+                <div class="agenda-item"><div class="agenda-date" style="height:42px"></div>
+                <div class="agenda-body"><div class="skeleton mb-2" style="width:80%"></div><div class="skeleton" style="width:50%"></div></div></div>`).join('');
         }
 
-        // 2.5 FUNGSI LOAD DATA DARI GOOGLE APPS SCRIPT (MENGGUNAKAN FETCH)
+        // ================= LOAD DATA DARI GAS =================
         function loadEvents() {
-            Swal.fire({ title: 'Memuat Jadwal...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
-            
+            if (isLoading) return;
+            setLoading(true);
+
             fetch(API_URL)
                 .then(response => response.json())
                 .then(result => {
-                    Swal.close();
-                    if(result.status === 'success') {
-                        eventsData = result.data;
-                        calendar.removeAllEvents();
-                        calendar.addEventSource(eventsData);
-                        renderTabel(eventsData);
-                        checkCountdownNotifications();
+                    if (result.status === 'success') {
+                        eventsData = Array.isArray(result.data) ? result.data : [];
+                        renderAll();
+                        if (!firstLoad) Toast.fire({ icon: 'success', title: 'Data jadwal diperbarui' });
+                        firstLoad = false;
                     } else {
-                        Swal.fire('Gagal!', result.message, 'error');
+                        Modal.fire('Gagal!', result.message, 'error');
                     }
                 })
                 .catch(error => {
-                    Swal.close();
-                    Swal.fire('Error Server!', 'Gagal menghubungi server database.', 'error');
-                    console.error("Error details:", error);
-                });
+                    console.error('Error details:', error);
+                    Modal.fire('Gagal Terhubung', 'Tidak dapat menghubungi server database. Periksa koneksi internet Anda.', 'error');
+                    if (firstLoad) { eventsData = []; renderAll(); }
+                })
+                .finally(() => setLoading(false));
         }
 
-        // 3. FUNGSI RENDER TABEL & LIVE SEARCH
+        function renderAll() {
+            if (activeJenis && !eventsData.some(e => getJenis(e) === activeJenis)) activeJenis = null;
+            refreshCalendar();
+            renderStats();
+            renderAgenda();
+            renderChips();
+            renderJenisOptions();
+            applyFilters();
+        }
+
+        function refreshCalendar() {
+            const source = eventsData
+                .filter(e => !activeJenis || getJenis(e) === activeJenis)
+                .map(e => {
+                    const color = getJenisColor(getJenis(e));
+                    return { ...e, backgroundColor: color, borderColor: color };
+                });
+            calendar.removeAllEvents();
+            calendar.addEventSource(source);
+        }
+
+        // ================= STATISTIK =================
+        function renderStats() {
+            const now = new Date();
+            const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const todayEnd = new Date(todayStart.getTime() + DAY_MS - 1);
+            const weekEnd = new Date(now.getTime() + 7 * DAY_MS);
+
+            let today = 0, week = 0, month = 0;
+            eventsData.forEach(ev => {
+                const { start, end } = getRange(ev);
+                if (start <= todayEnd && end >= todayStart) today++;
+                if (start >= now && start <= weekEnd) week++;
+                if (start.getFullYear() === now.getFullYear() && start.getMonth() === now.getMonth()) month++;
+            });
+
+            document.getElementById('stat-total').textContent = eventsData.length;
+            document.getElementById('stat-today').textContent = today;
+            document.getElementById('stat-week').textContent = week;
+            document.getElementById('stat-month').textContent = month;
+        }
+
+        // ================= AGENDA MENDATANG =================
+        function renderAgenda() {
+            const now = new Date();
+            const list = document.getElementById('agenda-list');
+            const upcoming = eventsData
+                .filter(ev => getStatus(ev, now) !== 'done')
+                .sort((a, b) => new Date(a.start) - new Date(b.start));
+
+            document.getElementById('agenda-count').textContent = upcoming.length ? `${upcoming.length} jadwal` : '';
+
+            if (upcoming.length === 0) {
+                list.innerHTML = `<div class="empty py-4"><div class="fw-semibold text-dark">Belum ada agenda</div><div class="small">Semua jadwal sudah selesai.</div></div>`;
+                return;
+            }
+
+            list.innerHTML = upcoming.slice(0, 5).map(ev => {
+                const start = new Date(ev.start);
+                const status = getStatus(ev, now);
+                const soon = status === 'upcoming' && (start - now) <= 2 * DAY_MS;
+                const jenis = getJenis(ev);
+                const relCls = status === 'live' ? 'live' : soon ? 'soon' : '';
+                return `
+                    <button type="button" class="agenda-item ${soon ? 'soon' : ''}" data-id="${escapeHtml(ev.id)}">
+                        <div class="agenda-date">
+                            <span class="d">${start.getDate()}</span>
+                            <span class="m">${start.toLocaleDateString('id-ID', { month: 'short' })}</span>
+                        </div>
+                        <div class="agenda-body">
+                            <div class="agenda-title">${escapeHtml(ev.title)}</div>
+                            <div class="agenda-meta">
+                                <span class="dot" style="background:${getJenisColor(jenis)}"></span>
+                                <span class="text-truncate">${jenis ? escapeHtml(jenis) + ' · ' : ''}${fmtTime(start)}</span>
+                            </div>
+                        </div>
+                        <span class="rel ${relCls}">${relativeText(ev, now)}</span>
+                    </button>`;
+            }).join('');
+
+            list.querySelectorAll('.agenda-item').forEach(el =>
+                el.addEventListener('click', () => editDariTabel(el.dataset.id)));
+        }
+
+        // ================= CHIP JENIS (FILTER) =================
+        function getJenisCounts() {
+            const counts = {};
+            eventsData.forEach(ev => {
+                const j = getJenis(ev);
+                if (j) counts[j] = (counts[j] || 0) + 1;
+            });
+            return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        }
+
+        function renderChips() {
+            const wrap = document.getElementById('jenis-chips');
+            const entries = getJenisCounts();
+            if (entries.length === 0) {
+                wrap.innerHTML = '<span class="text-muted small">Belum ada jenis kegiatan.</span>';
+                return;
+            }
+            wrap.innerHTML = `<button type="button" class="chip ${activeJenis ? '' : 'active'}" data-jenis="">Semua <span class="count">${eventsData.length}</span></button>` +
+                entries.map(([j, n]) => `
+                    <button type="button" class="chip ${activeJenis === j ? 'active' : ''}" data-jenis="${escapeHtml(j)}">
+                        <span class="dot" style="background:${getJenisColor(j)}"></span>${escapeHtml(j)} <span class="count">${n}</span>
+                    </button>`).join('');
+
+            wrap.querySelectorAll('.chip').forEach(chip => chip.addEventListener('click', () => {
+                const j = chip.dataset.jenis;
+                activeJenis = (j === '' || activeJenis === j) ? null : j;
+                currentPage = 1;
+                renderChips();
+                refreshCalendar();
+                applyFilters();
+            }));
+        }
+
+        function renderJenisOptions() {
+            document.getElementById('jenis-options').innerHTML =
+                getJenisCounts().map(([j]) => `<option value="${escapeHtml(j)}">`).join('');
+        }
+
+        // ================= TABEL, PENCARIAN & PAGINASI =================
+        function getFilteredData() {
+            const keyword = document.getElementById('live-search').value.trim().toLowerCase();
+            return eventsData.filter(ev => {
+                const jenis = getJenis(ev);
+                if (activeJenis && jenis !== activeJenis) return false;
+                if (!keyword) return true;
+                return String(ev.title || '').toLowerCase().includes(keyword) || jenis.toLowerCase().includes(keyword);
+            });
+        }
+
+        function applyFilters() {
+            renderTabel(getFilteredData());
+        }
+
+        const STATUS_BADGE = {
+            upcoming: '<span class="badge-soft" style="background:#e8eefb;color:#2d4d84">Mendatang</span>',
+            live: '<span class="badge-soft" style="background:#dcf5e7;color:#1e7a4a">Berlangsung</span>',
+            done: '<span class="badge-soft" style="background:#f1f3f6;color:#7b8394">Selesai</span>'
+        };
+
         function renderTabel(data) {
             const tbody = document.getElementById('table-body');
             const emptyState = document.getElementById('empty-state');
+            document.getElementById('table-count').textContent = data.length;
             tbody.innerHTML = '';
 
             const sortedData = [...data].sort((a, b) => new Date(a.start) - new Date(b.start));
@@ -442,86 +827,77 @@
             if (sortedData.length === 0) {
                 emptyState.classList.remove('d-none');
                 document.getElementById('pagination-container').innerHTML = '';
-            } else {
-                emptyState.classList.add('d-none');
-
-                const totalPages = Math.ceil(sortedData.length / ITEMS_PER_PAGE);
-                if (currentPage > totalPages) currentPage = 1;
-
-                const start = (currentPage - 1) * ITEMS_PER_PAGE;
-                const pageData = sortedData.slice(start, start + ITEMS_PER_PAGE);
-
-                pageData.forEach(event => {
-                    const startDate = new Date(event.start).toLocaleString('id-ID', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
-                    const endDate = event.end ? new Date(event.end).toLocaleString('id-ID', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '-';
-                    const jenis = event.jenis || event.extendedProps?.jenis || '';
-                    const jenisBadge = jenis
-                        ? `<span class="badge rounded-pill" style="background:${getJenisColor(jenis)};font-size:0.75rem">${escapeHtml(jenis)}</span>`
-                        : '<span class="text-muted small">-</span>';
-
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <th scope="row" class="px-3 fw-medium text-dark">${escapeHtml(event.title)}</th>
-                        <td class="px-3">${jenisBadge}</td>
-                        <td class="px-3">${startDate}</td>
-                        <td class="px-3">${endDate}</td>
-                        <td class="px-3 text-center no-print">
-                            <button class="btn btn-sm btn-outline-primary fw-bold btn-edit">Edit</button>
-                        </td>
-                    `;
-                    tr.querySelector('.btn-edit').addEventListener('click', () => editDariTabel(event.id));
-                    tbody.appendChild(tr);
-                });
-
-                renderPagination(sortedData.length, totalPages);
+                return;
             }
+            emptyState.classList.add('d-none');
+
+            const totalPages = Math.ceil(sortedData.length / ITEMS_PER_PAGE);
+            if (currentPage > totalPages) currentPage = 1;
+            const startIdx = (currentPage - 1) * ITEMS_PER_PAGE;
+            const now = new Date();
+
+            sortedData.slice(startIdx, startIdx + ITEMS_PER_PAGE).forEach(event => {
+                const jenis = getJenis(event);
+                const color = getJenisColor(jenis);
+                const jenisBadge = jenis
+                    ? `<span class="badge-soft" style="background:${color}1f;color:${color}">${escapeHtml(jenis)}</span>`
+                    : '<span class="text-muted small">—</span>';
+                const startD = new Date(event.start);
+                const endHtml = event.end
+                    ? `<div class="ev-date">${fmtDay(event.end)}<small>${fmtTime(event.end)}</small></div>`
+                    : '<span class="text-muted">—</span>';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><div class="ev-title"><span class="ev-bar" style="background:${color}"></span><span>${escapeHtml(event.title)}</span></div></td>
+                    <td>${jenisBadge}</td>
+                    <td><div class="ev-date">${fmtDay(startD)}<small>${fmtTime(startD)}</small></div></td>
+                    <td>${endHtml}</td>
+                    <td>${STATUS_BADGE[getStatus(event, now)]}</td>
+                    <td class="text-end">
+                        <button class="btn btn-soft btn-icon btn-edit" title="Edit jadwal" aria-label="Edit jadwal">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        </button>
+                    </td>`;
+                tr.querySelector('.btn-edit').addEventListener('click', () => editDariTabel(event.id));
+                tbody.appendChild(tr);
+            });
+
+            renderPagination(sortedData.length, totalPages);
         }
 
         function renderPagination(totalItems, totalPages) {
             const container = document.getElementById('pagination-container');
             if (totalPages <= 1) { container.innerHTML = ''; return; }
 
-            let html = `<div class="d-flex justify-content-between align-items-center mt-3 no-print flex-wrap gap-2">
-                <small class="text-muted">Menampilkan ${(currentPage-1)*ITEMS_PER_PAGE+1}–${Math.min(currentPage*ITEMS_PER_PAGE, totalItems)} dari ${totalItems} jadwal</small>
-                <nav><ul class="pagination pagination-sm mb-0">`;
-
-            html += `<li class="page-item ${currentPage===1?'disabled':''}">
-                <button class="page-link" onclick="gantiHalaman(${currentPage-1})">&#8249;</button></li>`;
-
+            const from = (currentPage - 1) * ITEMS_PER_PAGE + 1;
+            const to = Math.min(currentPage * ITEMS_PER_PAGE, totalItems);
+            let html = `<div class="pager">
+                <small class="text-muted">Menampilkan ${from}–${to} dari ${totalItems} jadwal</small>
+                <nav aria-label="Navigasi halaman"><ul class="pagination pagination-sm">`;
+            html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><button class="page-link" data-page="${currentPage - 1}" aria-label="Sebelumnya">&#8249;</button></li>`;
             for (let i = 1; i <= totalPages; i++) {
-                html += `<li class="page-item ${i===currentPage?'active':''}">
-                    <button class="page-link" onclick="gantiHalaman(${i})">${i}</button></li>`;
+                html += `<li class="page-item ${i === currentPage ? 'active' : ''}"><button class="page-link" data-page="${i}">${i}</button></li>`;
             }
-
-            html += `<li class="page-item ${currentPage===totalPages?'disabled':''}">
-                <button class="page-link" onclick="gantiHalaman(${currentPage+1})">&#8250;</button></li>`;
-
+            html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><button class="page-link" data-page="${currentPage + 1}" aria-label="Berikutnya">&#8250;</button></li>`;
             html += `</ul></nav></div>`;
             container.innerHTML = html;
+
+            container.querySelectorAll('.page-item:not(.disabled) .page-link').forEach(btn =>
+                btn.addEventListener('click', () => gantiHalaman(Number(btn.dataset.page))));
         }
 
         function gantiHalaman(page) {
             currentPage = page;
-            const keyword = document.getElementById('live-search').value.toLowerCase();
-            const filteredData = keyword
-                ? eventsData.filter(e =>
-                    e.title.toLowerCase().includes(keyword) ||
-                    (e.jenis || '').toLowerCase().includes(keyword))
-                : eventsData;
-            renderTabel(filteredData);
+            applyFilters();
         }
 
-        document.getElementById('live-search').addEventListener('input', function(e) {
+        document.getElementById('live-search').addEventListener('input', function() {
             currentPage = 1;
-            const keyword = e.target.value.toLowerCase();
-            const filteredData = eventsData.filter(event =>
-                event.title.toLowerCase().includes(keyword) ||
-                (event.jenis || '').toLowerCase().includes(keyword)
-            );
-            renderTabel(filteredData);
+            applyFilters();
         });
 
-        // 4. FUNGSI MODAL (TAMBAH, EDIT, HAPUS)
+        // ================= 4. MODAL (TAMBAH, EDIT, HAPUS) =================
         const form = document.getElementById('event-form');
         const modalTitle = document.getElementById('modal-title');
         const btnHapus = document.getElementById('btn-hapus');
@@ -537,18 +913,18 @@
 
         function bukaModalKosong(startStr, endStr) {
             bukaModal();
-            if(startStr.includes('T')) {
+            if (startStr.includes('T')) {
                 // week/day view — endStr sudah inklusif
                 document.getElementById('start').value = startStr.substring(0, 16);
-                if(endStr) document.getElementById('end').value = endStr.substring(0, 16);
+                if (endStr) document.getElementById('end').value = endStr.substring(0, 16);
             } else {
                 // month view — endStr eksklusif di FullCalendar, kurangi 1 hari
                 document.getElementById('start').value = startStr + 'T09:00';
-                if(endStr) {
+                if (endStr) {
                     const endExclusive = new Date(endStr);
                     endExclusive.setDate(endExclusive.getDate() - 1);
                     const endInclusive = endExclusive.toISOString().split('T')[0];
-                    if(endInclusive !== startStr) {
+                    if (endInclusive !== startStr) {
                         document.getElementById('end').value = endInclusive + 'T17:00';
                     }
                 }
@@ -560,122 +936,124 @@
             modalTitle.innerText = 'Edit Jadwal';
             document.getElementById('event-id').value = eventObj.id;
             document.getElementById('title').value = eventObj.title;
-            
+
             const formatWaktu = (dateObj) => {
-                if(!dateObj) return '';
+                if (!dateObj) return '';
                 const d = new Date(dateObj);
                 d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-                return d.toISOString().slice(0,16);
+                return d.toISOString().slice(0, 16);
             };
 
             document.getElementById('start').value = formatWaktu(eventObj.start);
-            if(eventObj.end) {
-                document.getElementById('end').value = formatWaktu(eventObj.end);
-            }
-            document.getElementById('jenis').value = eventObj.extendedProps?.jenis || '';
+            if (eventObj.end) document.getElementById('end').value = formatWaktu(eventObj.end);
+            document.getElementById('jenis').value = eventObj.extendedProps?.jenis || eventObj.jenis || '';
             btnHapus.classList.remove('d-none');
         }
 
         function editDariTabel(id) {
+            // Utamakan objek dari kalender; jika tersaring (filter jenis), ambil dari data mentah
             const ev = calendar.getEventById(id);
-            if(ev) bukaModalEdit(ev);
+            if (ev) return bukaModalEdit(ev);
+            const raw = eventsData.find(e => String(e.id) === String(id));
+            if (raw) bukaModalEdit({ ...raw, extendedProps: { jenis: raw.jenis } });
         }
 
         function tutupModal() {
             eventModal.hide();
         }
 
-        // Handle Submit Form (Simpan / Update) MENGGUNAKAN FETCH
+        // Simpan / Update
         form.addEventListener('submit', function(e) {
             e.preventDefault();
-            
+
+            const startVal = document.getElementById('start').value;
+            const endVal = document.getElementById('end').value;
+            if (endVal && new Date(endVal) < new Date(startVal)) {
+                Modal.fire('Periksa Waktu', 'Waktu selesai tidak boleh lebih awal dari waktu mulai.', 'warning');
+                return;
+            }
+
             const btnSubmit = form.querySelector('button[type="submit"]');
             const originalText = btnSubmit.innerHTML;
-            
             btnSubmit.disabled = true;
-            btnSubmit.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Menyimpan...`;
+            btnSubmit.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menyimpan...`;
 
             const idRaw = document.getElementById('event-id').value;
             const jenisVal = document.getElementById('jenis').value.trim();
             const payloadData = {
-                id: (idRaw !== "" && idRaw !== null && idRaw !== undefined) ? idRaw.toString() : Date.now().toString(),
+                id: idRaw ? idRaw.toString() : Date.now().toString(),
                 title: document.getElementById('title').value.toString().trim(),
-                start: document.getElementById('start').value,
-                end: document.getElementById('end').value || null,
+                start: startVal,
+                end: endVal || null,
                 jenis: jenisVal,
                 backgroundColor: getJenisColor(jenisVal)
             };
 
             fetch(API_URL, {
                 method: 'POST',
-                body: JSON.stringify({
-                    action: 'save',
-                    payload: payloadData
-                })
+                body: JSON.stringify({ action: 'save', payload: payloadData })
             })
             .then(response => response.json())
             .then(result => {
-                btnSubmit.disabled = false;
-                btnSubmit.innerHTML = originalText;
-                
-                if(result.status === 'success') {
-                    Swal.fire({ title: 'Berhasil!', text: result.message, icon: 'success', showConfirmButton: false, timer: 2500 });
+                if (result.status === 'success') {
                     tutupModal();
-                    loadEvents(); 
+                    Toast.fire({ icon: 'success', title: result.message || 'Jadwal tersimpan' });
+                    firstLoad = true; // hindari toast ganda dari loadEvents
+                    loadEvents();
                 } else {
-                    Swal.fire('Gagal!', result.message, 'error');
+                    Modal.fire('Gagal!', result.message, 'error');
                 }
             })
             .catch(error => {
+                console.error('Error details:', error);
+                Modal.fire('Gagal Terhubung', 'Terjadi masalah saat mengirim data ke server.', 'error');
+            })
+            .finally(() => {
                 btnSubmit.disabled = false;
                 btnSubmit.innerHTML = originalText;
-                Swal.fire('Error Server!', 'Terjadi masalah saat mengirim data ke server.', 'error');
-                console.error("Error details:", error);
             });
         });
 
-        // Handle Hapus MENGGUNAKAN FETCH
+        // Hapus
         function hapusJadwal() {
             const id = document.getElementById('event-id').value;
-            Swal.fire({
-                title: 'Konfirmasi Hapus',
-                text: 'Apakah Anda yakin ingin menghapus data ini?',
+            const title = document.getElementById('title').value;
+            Modal.fire({
+                title: 'Hapus jadwal ini?',
+                html: `<b>${escapeHtml(title)}</b> akan dihapus permanen.`,
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya',
-                cancelButtonText: 'Batal'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    Swal.fire({ title: 'Menghapus...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
-                    
-                    fetch(API_URL, {
-                        method: 'POST',
-                        body: JSON.stringify({
-                            action: 'delete',
-                            eventId: id.toString()
-                        })
-                    })
-                    .then(response => response.json())
-                    .then(result => {
-                        if(result.status === 'success') {
-                            Swal.fire('Terhapus!', result.message, 'success');
-                            tutupModal();
-                            loadEvents(); 
-                        } else {
-                            Swal.fire('Gagal!', result.message, 'error');
-                        }
-                    })
-                    .catch(error => {
-                        Swal.fire('Error Server!', 'Gagal menghubungi server.', 'error');
-                        console.error("Error details:", error);
-                    });
-                }
+                confirmButtonText: 'Ya, Hapus',
+                cancelButtonText: 'Batal',
+                customClass: { confirmButton: 'btn btn-danger px-4', cancelButton: 'btn btn-soft px-4' }
+            }).then((res) => {
+                if (!res.isConfirmed) return;
+                Modal.fire({ title: 'Menghapus...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+                fetch(API_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'delete', eventId: id.toString() })
+                })
+                .then(response => response.json())
+                .then(result => {
+                    Swal.close();
+                    if (result.status === 'success') {
+                        tutupModal();
+                        Toast.fire({ icon: 'success', title: result.message || 'Jadwal dihapus' });
+                        firstLoad = true;
+                        loadEvents();
+                    } else {
+                        Modal.fire('Gagal!', result.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error details:', error);
+                    Modal.fire('Gagal Terhubung', 'Gagal menghubungi server.', 'error');
+                });
             });
         }
 
-        // Update data array ketika event di-drag di kalender MENGGUNAKAN FETCH
+        // Simpan perubahan saat event di-drag / di-resize di kalender
         function updateEventData(eventObj) {
             const jenisVal = eventObj.extendedProps?.jenis || '';
             const payloadData = {
@@ -687,47 +1065,51 @@
                 backgroundColor: getJenisColor(jenisVal)
             };
 
-            Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Menyimpan perubahan...', showConfirmButton: false });
-            
+            Toast.fire({ icon: 'info', title: 'Menyimpan perubahan...', timer: undefined, timerProgressBar: false, didOpen: () => Swal.showLoading() });
+
             fetch(API_URL, {
                 method: 'POST',
-                body: JSON.stringify({
-                    action: 'save',
-                    payload: payloadData
-                })
+                body: JSON.stringify({ action: 'save', payload: payloadData })
             })
             .then(response => response.json())
             .then(result => {
-                if(result.status === 'success') {
-                    Swal.fire({ title: 'Tersimpan!', text: 'Perubahan jadwal berhasil disimpan.', icon: 'success', showConfirmButton: false, timer: 2500 });
-                    loadEvents(); 
+                if (result.status === 'success') {
+                    Toast.fire({ icon: 'success', title: 'Perubahan jadwal tersimpan' });
                 } else {
-                    Swal.fire('Gagal!', result.message, 'error');
-                    loadEvents(); 
+                    Modal.fire('Gagal!', result.message, 'error');
                 }
             })
-            .catch(error => {
-                Swal.fire('Error Server!', 'Gagal sinkronisasi data dengan server.', 'error');
-                loadEvents(); 
+            .catch(() => {
+                Modal.fire('Gagal Terhubung', 'Gagal sinkronisasi data dengan server.', 'error');
+            })
+            .finally(() => {
+                firstLoad = true;
+                loadEvents();
             });
         }
 
-        // 5. FUNGSI CETAK PDF
+        // ================= 5. CETAK PDF =================
         function bukaModalCetakPDF() {
-            Swal.fire({
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            const toVal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+            const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+            Modal.fire({
                 title: 'Cetak Jadwal PDF',
                 html: `
                     <div class="text-start">
-                        <label class="form-label fw-medium mb-1">Tanggal Mulai</label>
-                        <input type="date" id="pdf-start-date" class="form-control mb-3">
-                        <label class="form-label fw-medium mb-1">Tanggal Selesai</label>
-                        <input type="date" id="pdf-end-date" class="form-control">
-                    </div>
-                `,
+                        <label class="form-label" for="pdf-start-date">Tanggal Mulai</label>
+                        <input type="date" id="pdf-start-date" class="form-control mb-3" value="${toVal(firstDay)}">
+                        <label class="form-label" for="pdf-end-date">Tanggal Selesai</label>
+                        <input type="date" id="pdf-end-date" class="form-control" value="${toVal(lastDay)}">
+                        <div class="small text-muted mt-2">Default: bulan berjalan.</div>
+                    </div>`,
                 confirmButtonText: 'Cetak PDF',
-                confirmButtonColor: '#2d4d84',
                 showCancelButton: true,
                 cancelButtonText: 'Batal',
+                customClass: { confirmButton: 'btn btn-navy px-4', cancelButton: 'btn btn-soft px-4' },
                 preConfirm: () => {
                     const start = document.getElementById('pdf-start-date').value;
                     const end = document.getElementById('pdf-end-date').value;
@@ -747,9 +1129,8 @@
         }
 
         function cetakPDF(startDate, endDate) {
-            const startTs = new Date(startDate);
-            const endTs = new Date(endDate);
-            endTs.setHours(23, 59, 59, 999);
+            const startTs = new Date(startDate + 'T00:00:00');
+            const endTs = new Date(endDate + 'T23:59:59.999');
 
             const filtered = [...eventsData]
                 .filter(ev => {
@@ -758,44 +1139,47 @@
                 })
                 .sort((a, b) => new Date(a.start) - new Date(b.start));
 
-            const fmt = (d) => new Date(d).toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' });
-            const fmtTime = (d) => new Date(d).toLocaleString('id-ID', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+            const fmtLong = (d) => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+            const cell = 'padding:8px 10px;border-bottom:1px solid #e6e9f0;';
 
             const rowsHtml = filtered.length === 0
-                ? `<tr><td colspan="5" style="padding:16px;text-align:center;color:#888;border:1px solid #dee2e6;">Tidak ada jadwal dalam rentang tanggal ini</td></tr>`
+                ? `<tr><td colspan="5" style="padding:18px;text-align:center;color:#888;">Tidak ada jadwal dalam rentang tanggal ini</td></tr>`
                 : filtered.map((ev, i) => {
-                    const jenis = ev.jenis || ev.extendedProps?.jenis || '-';
-                    return `<tr style="background:${i%2===0?'#fff':'#f8f9fa'}">
-                        <td style="padding:8px 10px;border:1px solid #dee2e6;text-align:center;">${i+1}</td>
-                        <td style="padding:8px 10px;border:1px solid #dee2e6;font-weight:500;">${escapeHtml(ev.title)}</td>
-                        <td style="padding:8px 10px;border:1px solid #dee2e6;">${escapeHtml(jenis)}</td>
-                        <td style="padding:8px 10px;border:1px solid #dee2e6;">${fmtTime(ev.start)}</td>
-                        <td style="padding:8px 10px;border:1px solid #dee2e6;">${ev.end ? fmtTime(ev.end) : '-'}</td>
+                    const jenis = getJenis(ev);
+                    const color = getJenisColor(jenis);
+                    return `<tr style="background:${i % 2 === 0 ? '#fff' : '#f8f9fc'}">
+                        <td style="${cell}text-align:center;color:#6b7385;">${i + 1}</td>
+                        <td style="${cell}font-weight:600;">${escapeHtml(ev.title)}</td>
+                        <td style="${cell}">${jenis ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px;"></span>${escapeHtml(jenis)}` : '-'}</td>
+                        <td style="${cell}">${fmtDateTime(ev.start)}</td>
+                        <td style="${cell}">${ev.end ? fmtDateTime(ev.end) : '-'}</td>
                     </tr>`;
                 }).join('');
 
             const printEl = document.createElement('div');
-            printEl.style.cssText = 'font-family:Arial,sans-serif;padding:20px;background:white;';
+            printEl.style.cssText = "font-family:'Plus Jakarta Sans',Arial,sans-serif;padding:20px;background:white;color:#1b2333;";
             printEl.innerHTML = `
-                <div style="text-align:center;border-bottom:2px solid #243d6a;padding-bottom:14px;margin-bottom:18px;">
-                    <h2 style="color:#1a2e50;margin:0 0 4px 0;font-size:20px;">PLANNER EVENT</h2>
-                    <p style="margin:0;font-size:13px;color:#555;">Dinas Kesehatan, Pengendalian Penduduk dan KB</p>
-                    <p style="margin:8px 0 0 0;font-size:12px;color:#777;">Periode: ${fmt(startDate)} s.d. ${fmt(endDate)}</p>
+                <div style="background:#1a2e50;color:#fff;border-radius:10px;padding:16px 20px;margin-bottom:16px;">
+                    <div style="font-size:18px;font-weight:800;letter-spacing:.05em;">PLANNER EVENT</div>
+                    <div style="font-size:12px;opacity:.8;">Dinas Kesehatan, Pengendalian Penduduk dan KB</div>
                 </div>
-                <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:10px;">
+                    <span>Periode: <b>${fmtLong(startDate)}</b> s.d. <b>${fmtLong(endDate)}</b></span>
+                    <span>Total: <b>${filtered.length}</b> jadwal</span>
+                </div>
+                <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
                     <thead>
-                        <tr style="background:#243d6a;color:white;">
-                            <th style="padding:9px 10px;border:1px solid #243d6a;width:5%;text-align:center;">No</th>
-                            <th style="padding:9px 10px;border:1px solid #243d6a;width:38%;text-align:left;">Aktivitas / Judul</th>
-                            <th style="padding:9px 10px;border:1px solid #243d6a;width:15%;text-align:left;">Jenis</th>
-                            <th style="padding:9px 10px;border:1px solid #243d6a;width:21%;text-align:left;">Tanggal Mulai</th>
-                            <th style="padding:9px 10px;border:1px solid #243d6a;width:21%;text-align:left;">Tanggal Selesai</th>
+                        <tr style="background:#f1f3f8;color:#1a2e50;">
+                            <th style="padding:9px 10px;width:5%;text-align:center;">No</th>
+                            <th style="padding:9px 10px;width:37%;text-align:left;">Aktivitas / Judul</th>
+                            <th style="padding:9px 10px;width:16%;text-align:left;">Jenis</th>
+                            <th style="padding:9px 10px;width:21%;text-align:left;">Mulai</th>
+                            <th style="padding:9px 10px;width:21%;text-align:left;">Selesai</th>
                         </tr>
                     </thead>
                     <tbody>${rowsHtml}</tbody>
                 </table>
-                <p style="text-align:right;font-size:10px;color:#aaa;margin-top:14px;">Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>
-            `;
+                <p style="text-align:right;font-size:10px;color:#aaa;margin-top:14px;">Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>`;
             document.body.appendChild(printEl);
 
             const opt = {
@@ -806,49 +1190,43 @@
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
 
-            Swal.fire({ title: 'Menyiapkan PDF...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
+            Modal.fire({ title: 'Menyiapkan PDF...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
-            html2pdf().set(opt).from(printEl).save().then(() => {
-                document.body.removeChild(printEl);
-                Swal.close();
-            });
+            html2pdf().set(opt).from(printEl).save()
+                .then(() => Swal.close())
+                .catch(err => {
+                    console.error(err);
+                    Modal.fire('Gagal', 'PDF tidak dapat dibuat.', 'error');
+                })
+                .finally(() => printEl.remove());
         }
     </script>
-    
+
     <script>
         // Registrasi Service Worker untuk PWA
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js')
-                    .then(reg => console.log('Service Worker terdaftar'))
                     .catch(err => console.log('Service Worker gagal:', err));
             });
         }
-    </script>
 
-    <script>
+        // Tombol install PWA
         let deferredPrompt;
-
         window.addEventListener('beforeinstallprompt', (e) => {
-          e.preventDefault();
-          deferredPrompt = e;
-          console.log("Aplikasi siap diinstall");
+            e.preventDefault();
+            deferredPrompt = e;
 
-          const installBtn = document.createElement("button");
-          installBtn.innerText = "Install Aplikasi";
-          installBtn.className = "btn btn-gold position-fixed bottom-0 end-0 m-4 shadow";
-          document.body.appendChild(installBtn);
+            const installBtn = document.createElement('button');
+            installBtn.className = 'btn btn-gold install-btn';
+            installBtn.innerHTML = `<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg> Install Aplikasi`;
+            document.body.appendChild(installBtn);
 
-          installBtn.addEventListener("click", () => {
-            installBtn.style.display = "none";
-            deferredPrompt.prompt();
-            deferredPrompt.userChoice.then(choiceResult => {
-              if (choiceResult.outcome === "accepted") {
-                console.log("User menginstall aplikasi");
-              }
-              deferredPrompt = null;
+            installBtn.addEventListener('click', () => {
+                installBtn.remove();
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.finally(() => { deferredPrompt = null; });
             });
-          });
         });
     </script>
 </body>
