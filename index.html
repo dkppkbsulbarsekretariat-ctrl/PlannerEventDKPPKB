@@ -20,6 +20,8 @@
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
 
     <style>
         :root {
@@ -230,14 +232,26 @@
         .fc .fc-list-day-text, .fc .fc-list-day-side-text { color: var(--text); text-decoration: none; font-weight: 700; text-transform: capitalize; }
         .fc a { color: inherit; }
 
-        .fc-daygrid-event { overflow: hidden !important; border-radius: 6px !important; padding: 1px 3px; margin-top: 2px !important; }
+        /* Event di tampilan bulan: teks dibungkus (wrap), tidak dipotong "..." */
+        .fc-daygrid-event { overflow: hidden !important; border-radius: 6px !important; padding: 2px 4px; margin-top: 2px !important; white-space: normal !important; }
         .fc-daygrid-event .fc-event-title-container { overflow: hidden; min-width: 0; }
-        .fc-daygrid-event .fc-event-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .76rem; font-weight: 600; }
+        .fc-daygrid-event .fc-event-title {
+            white-space: normal !important; overflow: visible !important; text-overflow: clip;
+            overflow-wrap: anywhere; word-break: break-word; line-height: 1.25;
+            font-size: .76rem; font-weight: 600;
+        }
         .fc-daygrid-event .fc-event-time { font-size: .72rem; white-space: nowrap; flex-shrink: 0; }
         .fc-daygrid-body, .fc-scrollgrid { overflow: hidden !important; }
         .fc-h-event { overflow: hidden !important; }
         .fc-h-event .fc-event-main { overflow: hidden; min-width: 0; }
-        .fc-h-event .fc-event-main-frame { display: flex; overflow: hidden; min-width: 0; }
+        .fc-h-event .fc-event-main-frame { display: flex; flex-wrap: wrap; column-gap: 4px; overflow: hidden; min-width: 0; }
+
+        /* Event berjam (titik + jam + judul): jam di baris atas, judul wrap di bawahnya */
+        .fc-daygrid-dot-event { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0; }
+        .fc-daygrid-dot-event:hover { background: #f3f5fa; }
+        .fc-daygrid-dot-event .fc-daygrid-event-dot { margin: 0 4px 0 0; }
+        .fc-daygrid-dot-event .fc-event-time { margin-right: 0; color: var(--muted); }
+        .fc-daygrid-dot-event .fc-event-title { flex-basis: 100%; color: var(--text); }
         .fc-timegrid-event { border-radius: 6px !important; }
         .fc-event { cursor: pointer; }
 
@@ -254,18 +268,70 @@
 
         .install-btn { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 1050; border-radius: 999px; padding: .7rem 1.2rem; box-shadow: 0 10px 30px rgba(18,34,63,.25); }
 
-        footer { color: var(--muted); font-size: .78rem; }
+        footer { color: var(--muted); font-size: .78rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important; }
 
+        .search-wrap input { min-width: 240px; }
+        .btn-sm-x { padding: .4rem .75rem; font-size: .82rem; }
+
+        /* ---------- Mobile (≤ 767px) ---------- */
         @media (max-width: 767.98px) {
-            .app-header { padding-bottom: 4.75rem; }
+            body { font-size: .95rem; }
+            .container-xl { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+            .app-header { padding: max(1rem, env(safe-area-inset-top)) 0 4.75rem; }
+            .brand-mark { width: 40px; height: 40px; }
+            .brand-title { font-size: .95rem; }
+            .brand-sub { font-size: .72rem; white-space: normal; }
+            .clock { padding: .35rem .6rem; flex-shrink: 0; }
+            #clock-time { font-size: .95rem; }
+            #clock-date { display: none; }
+            .hero { margin-top: 1.25rem; }
             .hero h1 { font-size: 1.35rem; }
-            .clock { display: none; }
-            .stat { padding: .9rem; gap: .7rem; }
-            .stat-icon { width: 38px; height: 38px; }
+            .hero p { font-size: .85rem; }
+            .hero-actions { width: 100%; }
+            .hero-actions .btn { flex: 1; min-height: 44px; }
+
+            .stat { padding: .85rem; gap: .65rem; }
+            .stat-icon { width: 36px; height: 36px; border-radius: 10px; }
+            .stat-icon svg { width: 18px; height: 18px; }
+            .stat-label { font-size: .68rem; }
             .stat-value { font-size: 1.3rem; }
-            .card-x-body { padding: 1rem; }
+            .card-x-header { padding: .9rem 1rem; }
+            .card-x-body { padding: .9rem; }
+
+            /* Kalender */
+            .fc .fc-toolbar.fc-header-toolbar { justify-content: space-between; }
             .fc .fc-toolbar-title { font-size: 1rem; }
-            .fc .fc-toolbar.fc-header-toolbar { justify-content: center; }
+            .fc .fc-button { padding: .55rem .8rem; min-height: 40px; }
+            .fc .fc-toolbar.fc-footer-toolbar { margin-top: .9rem; justify-content: center; }
+            .fc .fc-daygrid-day-number { font-size: .75rem; padding: 4px; }
+
+            /* Input 16px agar iOS tidak auto-zoom */
+            .form-control, .form-select { font-size: 16px; min-height: 44px; }
+            .search-wrap, .table-tools { width: 100%; }
+            .search-wrap input { min-width: 0; width: 100%; }
+
+            .chip { padding: .5rem .85rem; }
+            .agenda-item { padding: .7rem .55rem; }
+            .btn-icon { width: 44px; height: 44px; }
+            .pager { justify-content: center; }
+            .pager .page-link { min-width: 38px; min-height: 38px; display: grid; place-items: center; }
+
+            /* Tabel berubah jadi kartu — tidak ada scroll horizontal */
+            .table-x thead { display: none; }
+            .table-x, .table-x tbody, .table-x tr, .table-x td { display: block; width: 100%; }
+            .table-x tbody tr { position: relative; padding: .9rem 1rem; border-bottom: 1px solid var(--border); }
+            .table-x tbody tr:last-child { border-bottom: 0; }
+            .table-x tbody td { padding: .2rem 0; border: 0 !important; }
+            .table-x tbody td[data-label] { display: flex; align-items: baseline; gap: .5rem; }
+            .table-x tbody td[data-label]::before {
+                content: attr(data-label); width: 64px; flex-shrink: 0;
+                color: var(--muted); font-size: .74rem; font-weight: 600;
+            }
+            .table-x .ev-title { padding-right: 52px; margin-bottom: .35rem; }
+            .table-x .ev-date small { display: inline; margin-left: .35rem; }
+            .table-x .td-actions { position: absolute; top: .6rem; right: .75rem; width: auto; padding: 0; }
+
+            .install-btn { right: 1rem; bottom: max(1rem, env(safe-area-inset-bottom)); }
         }
     </style>
 </head>
@@ -296,8 +362,8 @@
                     <h1 id="greeting">Selamat Datang</h1>
                     <p>Kelola dan pantau seluruh jadwal kegiatan dalam satu tempat.</p>
                 </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <button id="btn-refresh" onclick="loadEvents()" class="btn btn-glass">
+                <div class="d-flex flex-wrap gap-2 hero-actions">
+                    <button id="btn-refresh" onclick="loadEvents({ toast: true })" class="btn btn-glass">
                         <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                         Muat Ulang
                     </button>
@@ -388,16 +454,16 @@
                 <div class="d-flex align-items-center gap-2">
                     <h2 class="card-x-title">Daftar Jadwal</h2>
                     <span class="badge-soft" style="background:#eef1f7;color:var(--navy-600)" id="table-count">0</span>
-                </div>
-                <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <div class="search-wrap">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
-                        <input type="search" id="live-search" class="form-control" placeholder="Cari aktivitas atau jenis..." style="min-width:240px" aria-label="Cari jadwal">
-                    </div>
-                    <button onclick="bukaModalCetakPDF()" class="btn btn-navy">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    <button onclick="bukaModalCetakPDF()" class="btn btn-navy btn-sm-x ms-1">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                         Cetak PDF
                     </button>
+                </div>
+                <div class="table-tools">
+                    <div class="search-wrap">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
+                        <input type="search" id="live-search" class="form-control" placeholder="Cari aktivitas atau jenis..." aria-label="Cari jadwal">
+                    </div>
                 </div>
             </div>
             <div class="table-responsive">
@@ -444,6 +510,7 @@
                 <form id="event-form">
                     <div class="modal-body">
                         <input type="hidden" id="event-id">
+                        <input type="hidden" id="event-allday" value="">
                         <div class="mb-3">
                             <label for="title" class="form-label">Nama Aktivitas</label>
                             <input type="text" name="title" id="title" class="form-control" placeholder="Contoh: Rapat Mingguan" required>
@@ -480,8 +547,61 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
-        // MASUKKAN URL GOOGLE SCRIPT API ANDA DI SINI
-        const API_URL = 'https://script.google.com/macros/s/AKfycbyo_FHzY8TGsLFgEa11YjHZ9QDAP2APDrALH9r4muG7I-2FCTkDgD8IBEmfZ0lI0r5IMQ/exec';
+        // ================= SUPABASE =================
+        // URL & anon key diatur di config.js
+        const CFG = window.APP_CONFIG || {};
+        function configProblem(c) {
+            const url = String(c.SUPABASE_URL || ''), key = String(c.SUPABASE_ANON_KEY || '');
+            if (key.startsWith('sb_secret_') || key.includes('service_role'))
+                return 'SUPABASE_ANON_KEY berisi kunci RAHASIA (secret/service_role). Ganti dengan kunci publishable/anon.';
+            if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(url) || url.includes('YOUR-PROJECT'))
+                return 'SUPABASE_URL harus berupa Project URL, contoh https://abcdefgh.supabase.co';
+            if (!key || key.startsWith('YOUR-')) return 'SUPABASE_ANON_KEY belum diisi.';
+            return null;
+        }
+        const CONFIG_ERROR = configProblem(CFG);
+        const SUPABASE_READY = !CONFIG_ERROR;
+        const sb = SUPABASE_READY ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY) : null;
+        const TABLE = 'events';
+
+        // Baris database -> objek event yang dipakai UI & FullCalendar
+        function fromRow(r) {
+            return { id: r.id, title: r.title, jenis: r.jenis || '', start: r.start_at, end: r.end_at, allDay: !!r.all_day };
+        }
+
+        // Nilai waktu apa pun (Date / "YYYY-MM-DDTHH:mm" lokal / ISO) -> ISO UTC untuk timestamptz
+        function toIso(v) {
+            if (!v) return null;
+            const d = v instanceof Date ? v : new Date(v);
+            return isNaN(d) ? null : d.toISOString();
+        }
+
+        function newId() {
+            return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString();
+        }
+
+        async function dbSave(ev) {
+            const row = {
+                id: String(ev.id),
+                title: ev.title,
+                jenis: ev.jenis || '',
+                start_at: toIso(ev.start),
+                end_at: toIso(ev.end),
+                all_day: !!ev.allDay
+            };
+            const { error } = await sb.from(TABLE).upsert(row);
+            if (error) throw error;
+        }
+
+        async function dbDelete(id) {
+            const { error } = await sb.from(TABLE).delete().eq('id', String(id));
+            if (error) throw error;
+        }
+
+        function errMsg(err) {
+            console.error(err);
+            return err?.message || 'Terjadi kesalahan saat menghubungi database.';
+        }
 
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
@@ -500,7 +620,7 @@
         let currentPage = 1;
         let activeJenis = null;
         let isLoading = false;
-        let firstLoad = true;
+        let reloadQueued = false;
         const ITEMS_PER_PAGE = 10;
         const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -534,8 +654,18 @@
 
         function getRange(ev) {
             const start = new Date(ev.start);
-            const end = ev.end ? new Date(ev.end) : new Date(start);
+            let end;
+            if (ev.end) end = new Date(ev.end);
+            else end = ev.allDay ? new Date(start.getTime() + DAY_MS) : new Date(start);
+            if (ev.allDay) end = new Date(end.getTime() - 1); // akhir all-day bersifat eksklusif
             return { start, end };
+        }
+
+        // Tanggal selesai untuk ditampilkan (all-day: eksklusif -> inklusif)
+        function displayEnd(ev) {
+            if (!ev.end) return null;
+            const e = new Date(ev.end);
+            return ev.allDay ? new Date(e.getTime() - 1) : e;
         }
 
         function getStatus(ev, now = new Date()) {
@@ -592,7 +722,14 @@
             calendar.render();
 
             renderSkeleton();
-            loadEvents();
+            if (!SUPABASE_READY) {
+                eventsData = [];
+                renderAll();
+                Modal.fire('Database belum diatur', 'Periksa file config.js: ' + CONFIG_ERROR, 'warning');
+            } else {
+                loadEvents();
+                subscribeRealtime();
+            }
 
             updateClock();
             setInterval(updateClock, 1000);
@@ -648,29 +785,36 @@
                 <div class="agenda-body"><div class="skeleton mb-2" style="width:80%"></div><div class="skeleton" style="width:50%"></div></div></div>`).join('');
         }
 
-        // ================= LOAD DATA DARI GAS =================
-        function loadEvents() {
-            if (isLoading) return;
+        // ================= LOAD DATA DARI SUPABASE =================
+        // opts.toast: tampilkan notifikasi "diperbarui" (dipakai tombol Muat Ulang)
+        async function loadEvents(opts = {}) {
+            if (!SUPABASE_READY) return;
+            if (isLoading) { reloadQueued = true; return; }
             setLoading(true);
+            try {
+                const { data, error } = await sb.from(TABLE).select('*').order('start_at', { ascending: true });
+                if (error) throw error;
+                eventsData = (data || []).map(fromRow);
+                renderAll();
+                if (opts.toast) Toast.fire({ icon: 'success', title: 'Data jadwal diperbarui' });
+            } catch (err) {
+                Modal.fire('Gagal Memuat Data', errMsg(err), 'error');
+                if (!eventsData.length) renderAll();
+            } finally {
+                setLoading(false);
+                if (reloadQueued) { reloadQueued = false; loadEvents(); }
+            }
+        }
 
-            fetch(API_URL)
-                .then(response => response.json())
-                .then(result => {
-                    if (result.status === 'success') {
-                        eventsData = Array.isArray(result.data) ? result.data : [];
-                        renderAll();
-                        if (!firstLoad) Toast.fire({ icon: 'success', title: 'Data jadwal diperbarui' });
-                        firstLoad = false;
-                    } else {
-                        Modal.fire('Gagal!', result.message, 'error');
-                    }
+        // Sinkron otomatis: perubahan dari perangkat lain langsung tampil
+        function subscribeRealtime() {
+            let timer;
+            sb.channel('events-changes')
+                .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, () => {
+                    clearTimeout(timer);
+                    timer = setTimeout(() => loadEvents(), 400);
                 })
-                .catch(error => {
-                    console.error('Error details:', error);
-                    Modal.fire('Gagal Terhubung', 'Tidak dapat menghubungi server database. Periksa koneksi internet Anda.', 'error');
-                    if (firstLoad) { eventsData = []; renderAll(); }
-                })
-                .finally(() => setLoading(false));
+                .subscribe();
         }
 
         function renderAll() {
@@ -746,7 +890,7 @@
                             <div class="agenda-title">${escapeHtml(ev.title)}</div>
                             <div class="agenda-meta">
                                 <span class="dot" style="background:${getJenisColor(jenis)}"></span>
-                                <span class="text-truncate">${jenis ? escapeHtml(jenis) + ' · ' : ''}${fmtTime(start)}</span>
+                                <span class="text-truncate">${jenis ? escapeHtml(jenis) + ' · ' : ''}${ev.allDay ? 'Seharian' : fmtTime(start)}</span>
                             </div>
                         </div>
                         <span class="rel ${relCls}">${relativeText(ev, now)}</span>
@@ -843,18 +987,20 @@
                     ? `<span class="badge-soft" style="background:${color}1f;color:${color}">${escapeHtml(jenis)}</span>`
                     : '<span class="text-muted small">—</span>';
                 const startD = new Date(event.start);
-                const endHtml = event.end
-                    ? `<div class="ev-date">${fmtDay(event.end)}<small>${fmtTime(event.end)}</small></div>`
+                const endD = displayEnd(event);
+                const timeHtml = (d) => event.allDay ? '<small>Seharian</small>' : `<small>${fmtTime(d)}</small>`;
+                const endHtml = endD
+                    ? `<div class="ev-date">${fmtDay(endD)}${timeHtml(endD)}</div>`
                     : '<span class="text-muted">—</span>';
 
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td><div class="ev-title"><span class="ev-bar" style="background:${color}"></span><span>${escapeHtml(event.title)}</span></div></td>
-                    <td>${jenisBadge}</td>
-                    <td><div class="ev-date">${fmtDay(startD)}<small>${fmtTime(startD)}</small></div></td>
-                    <td>${endHtml}</td>
-                    <td>${STATUS_BADGE[getStatus(event, now)]}</td>
-                    <td class="text-end">
+                    <td data-label="Jenis">${jenisBadge}</td>
+                    <td data-label="Mulai"><div class="ev-date">${fmtDay(startD)}${timeHtml(startD)}</div></td>
+                    <td data-label="Selesai">${endHtml}</td>
+                    <td data-label="Status">${STATUS_BADGE[getStatus(event, now)]}</td>
+                    <td class="text-end td-actions">
                         <button class="btn btn-soft btn-icon btn-edit" title="Edit jadwal" aria-label="Edit jadwal">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                         </button>
@@ -905,6 +1051,7 @@
         function bukaModal() {
             form.reset();
             document.getElementById('event-id').value = '';
+            document.getElementById('event-allday').value = '';
             document.getElementById('jenis').value = '';
             modalTitle.innerText = 'Tambah Jadwal Baru';
             btnHapus.classList.add('d-none');
@@ -947,6 +1094,7 @@
             document.getElementById('start').value = formatWaktu(eventObj.start);
             if (eventObj.end) document.getElementById('end').value = formatWaktu(eventObj.end);
             document.getElementById('jenis').value = eventObj.extendedProps?.jenis || eventObj.jenis || '';
+            document.getElementById('event-allday').value = eventObj.allDay ? '1' : '';
             btnHapus.classList.remove('d-none');
         }
 
@@ -979,35 +1127,25 @@
             btnSubmit.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Menyimpan...`;
 
             const idRaw = document.getElementById('event-id').value;
-            const jenisVal = document.getElementById('jenis').value.trim();
-            const payloadData = {
-                id: idRaw ? idRaw.toString() : Date.now().toString(),
-                title: document.getElementById('title').value.toString().trim(),
-                start: startVal,
-                end: endVal || null,
-                jenis: jenisVal,
-                backgroundColor: getJenisColor(jenisVal)
-            };
+            const isEdit = !!idRaw;
+            // Jadwal "seharian" tetap seharian selama jamnya tidak diubah dari 00:00
+            const keepAllDay = document.getElementById('event-allday').value === '1'
+                && startVal.endsWith('T00:00') && (!endVal || endVal.endsWith('T00:00'));
 
-            fetch(API_URL, {
-                method: 'POST',
-                body: JSON.stringify({ action: 'save', payload: payloadData })
+            dbSave({
+                id: isEdit ? idRaw : newId(),
+                title: document.getElementById('title').value.trim(),
+                jenis: document.getElementById('jenis').value.trim(),
+                start: startVal,        // datetime-local (waktu lokal) -> dikonversi ke UTC di dbSave
+                end: endVal || null,
+                allDay: keepAllDay
             })
-            .then(response => response.json())
-            .then(result => {
-                if (result.status === 'success') {
-                    tutupModal();
-                    Toast.fire({ icon: 'success', title: result.message || 'Jadwal tersimpan' });
-                    firstLoad = true; // hindari toast ganda dari loadEvents
-                    loadEvents();
-                } else {
-                    Modal.fire('Gagal!', result.message, 'error');
-                }
+            .then(() => {
+                tutupModal();
+                Toast.fire({ icon: 'success', title: isEdit ? 'Jadwal diperbarui' : 'Jadwal ditambahkan' });
+                loadEvents();
             })
-            .catch(error => {
-                console.error('Error details:', error);
-                Modal.fire('Gagal Terhubung', 'Terjadi masalah saat mengirim data ke server.', 'error');
-            })
+            .catch(err => Modal.fire('Gagal Menyimpan', errMsg(err), 'error'))
             .finally(() => {
                 btnSubmit.disabled = false;
                 btnSubmit.innerHTML = originalText;
@@ -1030,62 +1168,32 @@
                 if (!res.isConfirmed) return;
                 Modal.fire({ title: 'Menghapus...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
-                fetch(API_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({ action: 'delete', eventId: id.toString() })
-                })
-                .then(response => response.json())
-                .then(result => {
-                    Swal.close();
-                    if (result.status === 'success') {
+                dbDelete(id)
+                    .then(() => {
+                        Swal.close();
                         tutupModal();
-                        Toast.fire({ icon: 'success', title: result.message || 'Jadwal dihapus' });
-                        firstLoad = true;
+                        Toast.fire({ icon: 'success', title: 'Jadwal dihapus' });
                         loadEvents();
-                    } else {
-                        Modal.fire('Gagal!', result.message, 'error');
-                    }
-                })
-                .catch(error => {
-                    console.error('Error details:', error);
-                    Modal.fire('Gagal Terhubung', 'Gagal menghubungi server.', 'error');
-                });
+                    })
+                    .catch(err => Modal.fire('Gagal Menghapus', errMsg(err), 'error'));
             });
         }
 
         // Simpan perubahan saat event di-drag / di-resize di kalender
         function updateEventData(eventObj) {
-            const jenisVal = eventObj.extendedProps?.jenis || '';
-            const payloadData = {
-                id: eventObj.id.toString(),
-                title: eventObj.title.toString(),
-                start: eventObj.startStr,
-                end: eventObj.endStr || null,
-                jenis: jenisVal,
-                backgroundColor: getJenisColor(jenisVal)
-            };
-
             Toast.fire({ icon: 'info', title: 'Menyimpan perubahan...', timer: undefined, timerProgressBar: false, didOpen: () => Swal.showLoading() });
 
-            fetch(API_URL, {
-                method: 'POST',
-                body: JSON.stringify({ action: 'save', payload: payloadData })
+            dbSave({
+                id: eventObj.id,
+                title: eventObj.title,
+                jenis: eventObj.extendedProps?.jenis || '',
+                start: eventObj.start,   // objek Date dari FullCalendar
+                end: eventObj.end,
+                allDay: eventObj.allDay
             })
-            .then(response => response.json())
-            .then(result => {
-                if (result.status === 'success') {
-                    Toast.fire({ icon: 'success', title: 'Perubahan jadwal tersimpan' });
-                } else {
-                    Modal.fire('Gagal!', result.message, 'error');
-                }
-            })
-            .catch(() => {
-                Modal.fire('Gagal Terhubung', 'Gagal sinkronisasi data dengan server.', 'error');
-            })
-            .finally(() => {
-                firstLoad = true;
-                loadEvents();
-            });
+            .then(() => Toast.fire({ icon: 'success', title: 'Perubahan jadwal tersimpan' }))
+            .catch(err => Modal.fire('Gagal Menyimpan', errMsg(err), 'error'))
+            .finally(() => loadEvents());
         }
 
         // ================= 5. CETAK PDF =================
@@ -1151,8 +1259,8 @@
                         <td style="${cell}text-align:center;color:#6b7385;">${i + 1}</td>
                         <td style="${cell}font-weight:600;">${escapeHtml(ev.title)}</td>
                         <td style="${cell}">${jenis ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px;"></span>${escapeHtml(jenis)}` : '-'}</td>
-                        <td style="${cell}">${fmtDateTime(ev.start)}</td>
-                        <td style="${cell}">${ev.end ? fmtDateTime(ev.end) : '-'}</td>
+                        <td style="${cell}">${ev.allDay ? fmtLong(ev.start) : fmtDateTime(ev.start)}</td>
+                        <td style="${cell}">${ev.end ? (ev.allDay ? fmtLong(displayEnd(ev)) : fmtDateTime(ev.end)) : '-'}</td>
                     </tr>`;
                 }).join('');
 

@@ -1,9 +1,10 @@
-const CACHE_NAME = "planner-event-v2";
+const CACHE_NAME = "planner-event-v3";
 
 // File LOKAL yang di-cache saat install
 const urlsToCache = [
   "./",
   "./index.html",
+  "./config.js",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"
@@ -33,11 +34,14 @@ function putInCache(request, response) {
 self.addEventListener("fetch", event => {
   const req = event.request;
 
-  // API Google Apps Script & request non-GET selalu langsung ke jaringan
-  if (req.method !== "GET" || req.url.includes("script.google.com")) return;
+  const url = new URL(req.url);
 
-  // Halaman HTML: network-first agar versi terbaru selalu tampil, fallback ke cache saat offline
-  if (req.mode === "navigate" || req.destination === "document") {
+  // Request non-GET, API Supabase (REST/Realtime/Auth) dan GAS selalu langsung ke jaringan
+  if (req.method !== "GET" || url.hostname.endsWith("supabase.co") || url.hostname.includes("script.google")) return;
+
+  // File milik aplikasi sendiri (HTML, config.js, manifest, dll): network-first
+  // agar versi terbaru selalu tampil, fallback ke cache saat offline
+  if (url.origin === self.location.origin) {
     event.respondWith(
       fetch(req)
         .then(res => { putInCache(req, res); return res; })
