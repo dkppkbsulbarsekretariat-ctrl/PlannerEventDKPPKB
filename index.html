@@ -18,7 +18,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
@@ -261,6 +262,13 @@
         .modal-body { padding: 1.4rem; }
         .modal-footer { border-top: 1px solid var(--border); padding: 1rem 1.4rem; }
         .modal-icon { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: #fbf3d9; color: var(--gold-600); }
+        .reminder-dot { width: 8px; height: 8px; border-radius: 50%; background: #8b95a8; display: inline-block; }
+        .reminder-dot.on { background: #3ddc84; box-shadow: 0 0 0 3px rgba(61,220,132,.25); }
+        .range-presets { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+        .range-presets .btn { font-size: .8rem; padding: .3rem .7rem; border-radius: 999px; }
+        .range-presets .btn.active { background: var(--navy-700); color: #fff; }
+        .pdf-preview-frame { width: 100%; height: 70vh; border: 1px solid var(--border); border-radius: 12px; background: #f1f3f8; }
+        @media (max-width: 576px) { .pdf-preview-frame { height: 60vh; } }
         .swal2-popup { font-family: inherit !important; border-radius: 18px !important; }
         .swal2-title { font-size: 1.2rem !important; }
         .swal2-actions { gap: .5rem; }
@@ -289,6 +297,8 @@
             .hero p { font-size: .85rem; }
             .hero-actions { width: 100%; }
             .hero-actions .btn { flex: 1; min-height: 44px; }
+            .hero-actions #btn-reminder { flex: 0 0 auto; }
+            #reminder-label { display: none; }
 
             .stat { padding: .85rem; gap: .65rem; }
             .stat-icon { width: 36px; height: 36px; border-radius: 10px; }
@@ -366,6 +376,11 @@
                     <button id="btn-refresh" onclick="loadEvents({ toast: true })" class="btn btn-glass">
                         <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                         Muat Ulang
+                    </button>
+                    <button id="btn-reminder" onclick="bukaPengaturanPengingat()" class="btn btn-glass" title="Pengingat suara" aria-label="Pengaturan pengingat suara">
+                        <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                        <span id="reminder-label">Pengingat</span>
+                        <span id="reminder-dot" class="reminder-dot"></span>
                     </button>
                     <button onclick="bukaModal()" class="btn btn-gold">
                         <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 4v16m8-8H4"/></svg>
@@ -735,6 +750,10 @@
             setInterval(updateClock, 1000);
             // Segarkan status relatif (mis. "2 jam lagi") setiap menit
             setInterval(() => { if (eventsData.length) { renderAgenda(); renderStats(); } }, 60000);
+
+            // Pengingat suara agenda yang akan dimulai
+            renderReminderButton();
+            setInterval(cekPengingat, 30000);
         });
 
         // ================= JAM & SAPAAN =================
@@ -797,6 +816,7 @@
                 eventsData = (data || []).map(fromRow);
                 renderAll();
                 if (opts.toast) Toast.fire({ icon: 'success', title: 'Data jadwal diperbarui' });
+                else cekPengingat();
             } catch (err) {
                 Modal.fire('Gagal Memuat Data', errMsg(err), 'error');
                 if (!eventsData.length) renderAll();
@@ -966,7 +986,8 @@
             document.getElementById('table-count').textContent = data.length;
             tbody.innerHTML = '';
 
-            const sortedData = [...data].sort((a, b) => new Date(a.start) - new Date(b.start));
+            // Terbaru dulu: tanggal mulai paling akhir di atas
+            const sortedData = [...data].sort((a, b) => new Date(b.start) - new Date(a.start));
 
             if (sortedData.length === 0) {
                 emptyState.classList.remove('d-none');
@@ -1197,27 +1218,91 @@
         }
 
         // ================= 5. CETAK PDF =================
-        function bukaModalCetakPDF() {
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const toDateVal = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+        // Pintasan rentang tanggal untuk cetak
+        function rangePreset(key) {
             const now = new Date();
-            const pad = (n) => String(n).padStart(2, '0');
-            const toVal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-            const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+            switch (key) {
+                case 'today': return [now, now];
+                case 'week': {
+                    const dow = (now.getDay() + 6) % 7; // Senin = 0
+                    return [new Date(y, m, d - dow), new Date(y, m, d - dow + 6)];
+                }
+                case 'lastmonth': return [new Date(y, m - 1, 1), new Date(y, m, 0)];
+                case 'year': return [new Date(y, 0, 1), new Date(y, 11, 31)];
+                default: return [new Date(y, m, 1), new Date(y, m + 1, 0)]; // bulan ini
+            }
+        }
+
+        // Jadwal yang beririsan dengan rentang [startDate, endDate] (format YYYY-MM-DD)
+        function getEventsInRange(startDate, endDate) {
+            const startTs = new Date(startDate + 'T00:00:00');
+            const endTs = new Date(endDate + 'T23:59:59.999');
+            return eventsData
+                .filter(ev => {
+                    const { start, end } = getRange(ev);
+                    return start <= endTs && end >= startTs;
+                })
+                .sort((a, b) => new Date(a.start) - new Date(b.start));
+        }
+
+        let lastPrintRange = null;
+
+        function bukaModalCetakPDF(prev) {
+            const [defStart, defEnd] = rangePreset('month');
+            const startVal = prev?.start || toDateVal(defStart);
+            const endVal = prev?.end || toDateVal(defEnd);
+            const presets = [['today', 'Hari ini'], ['week', 'Minggu ini'], ['month', 'Bulan ini'], ['lastmonth', 'Bulan lalu'], ['year', 'Tahun ini']];
 
             Modal.fire({
                 title: 'Cetak Jadwal PDF',
                 html: `
                     <div class="text-start">
-                        <label class="form-label" for="pdf-start-date">Tanggal Mulai</label>
-                        <input type="date" id="pdf-start-date" class="form-control mb-3" value="${toVal(firstDay)}">
-                        <label class="form-label" for="pdf-end-date">Tanggal Selesai</label>
-                        <input type="date" id="pdf-end-date" class="form-control" value="${toVal(lastDay)}">
-                        <div class="small text-muted mt-2">Default: bulan berjalan.</div>
+                        <div class="range-presets">
+                            ${presets.map(([k, l]) => `<button type="button" class="btn btn-soft" data-preset="${k}">${l}</button>`).join('')}
+                        </div>
+                        <label class="form-label" for="pdf-start-date">Dari Tanggal</label>
+                        <input type="date" id="pdf-start-date" class="form-control mb-3" value="${startVal}">
+                        <label class="form-label" for="pdf-end-date">Sampai Tanggal</label>
+                        <input type="date" id="pdf-end-date" class="form-control" value="${endVal}">
+                        <div class="small mt-2" id="pdf-range-count"></div>
                     </div>`,
-                confirmButtonText: 'Cetak PDF',
+                confirmButtonText: 'Pratinjau',
                 showCancelButton: true,
                 cancelButtonText: 'Batal',
                 customClass: { confirmButton: 'btn btn-navy px-4', cancelButton: 'btn btn-soft px-4' },
+                didOpen: (popup) => {
+                    const s = popup.querySelector('#pdf-start-date');
+                    const e = popup.querySelector('#pdf-end-date');
+                    const info = popup.querySelector('#pdf-range-count');
+                    const btns = popup.querySelectorAll('[data-preset]');
+                    const update = () => {
+                        btns.forEach(b => {
+                            const [ps, pe] = rangePreset(b.dataset.preset).map(toDateVal);
+                            b.classList.toggle('active', ps === s.value && pe === e.value);
+                        });
+                        if (!s.value || !e.value || s.value > e.value) {
+                            info.className = 'small mt-2 text-danger';
+                            info.textContent = 'Rentang tanggal tidak valid.';
+                            return;
+                        }
+                        const n = getEventsInRange(s.value, e.value).length;
+                        info.className = 'small mt-2 text-muted';
+                        info.innerHTML = `<b class="text-dark">${n}</b> jadwal dalam rentang ini.`;
+                    };
+                    btns.forEach(b => b.addEventListener('click', () => {
+                        const [ps, pe] = rangePreset(b.dataset.preset);
+                        s.value = toDateVal(ps);
+                        e.value = toDateVal(pe);
+                        update();
+                    }));
+                    s.addEventListener('input', update);
+                    e.addEventListener('input', update);
+                    update();
+                },
                 preConfirm: () => {
                     const start = document.getElementById('pdf-start-date').value;
                     const end = document.getElementById('pdf-end-date').value;
@@ -1232,81 +1317,329 @@
                     return { start, end };
                 }
             }).then(result => {
-                if (result.isConfirmed) cetakPDF(result.value.start, result.value.end);
+                if (result.isConfirmed) pratinjauPDF(result.value.start, result.value.end);
             });
         }
 
-        function cetakPDF(startDate, endDate) {
-            const startTs = new Date(startDate + 'T00:00:00');
-            const endTs = new Date(endDate + 'T23:59:59.999');
+        // Tampilkan pratinjau PDF sebelum diunduh
+        function pratinjauPDF(startDate, endDate) {
+            lastPrintRange = { start: startDate, end: endDate };
+            const doc = buatPDF(startDate, endDate);
+            if (!doc) return;
 
-            const filtered = [...eventsData]
-                .filter(ev => {
-                    const d = new Date(ev.start);
-                    return d >= startTs && d <= endTs;
-                })
-                .sort((a, b) => new Date(a.start) - new Date(b.start));
+            const url = URL.createObjectURL(doc.output('blob'));
+            const fmtLong = (d) => new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+            Modal.fire({
+                title: 'Pratinjau Cetak',
+                width: '90vw',
+                html: `
+                    <div class="small text-muted mb-2">Periode ${fmtLong(startDate)} s.d. ${fmtLong(endDate)} · ${getEventsInRange(startDate, endDate).length} jadwal</div>
+                    <iframe class="pdf-preview-frame" src="${url}#toolbar=0&navpanes=0" title="Pratinjau PDF"></iframe>
+                    <div class="small mt-2"><a href="${url}" target="_blank" rel="noopener">Pratinjau tidak tampil? Buka di tab baru</a></div>`,
+                showDenyButton: true,
+                showCancelButton: true,
+                confirmButtonText: 'Unduh PDF',
+                denyButtonText: 'Ubah Rentang',
+                cancelButtonText: 'Tutup',
+                customClass: { confirmButton: 'btn btn-navy px-4', denyButton: 'btn btn-soft px-4', cancelButton: 'btn btn-soft px-4' },
+                didDestroy: () => setTimeout(() => URL.revokeObjectURL(url), 1000)
+            }).then(res => {
+                if (res.isConfirmed) {
+                    doc.save(`Jadwal_${startDate}_sd_${endDate}.pdf`);
+                    Toast.fire({ icon: 'success', title: 'PDF berhasil diunduh' });
+                } else if (res.isDenied) {
+                    bukaModalCetakPDF(lastPrintRange);
+                }
+            });
+        }
+
+        // Buat dokumen PDF (jsPDF) untuk rentang tanggal; null jika gagal
+        function buatPDF(startDate, endDate) {
+            const filtered = getEventsInRange(startDate, endDate);
 
             const fmtLong = (d) => new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-            const cell = 'padding:8px 10px;border-bottom:1px solid #e6e9f0;';
-
-            const rowsHtml = filtered.length === 0
-                ? `<tr><td colspan="5" style="padding:18px;text-align:center;color:#888;">Tidak ada jadwal dalam rentang tanggal ini</td></tr>`
-                : filtered.map((ev, i) => {
-                    const jenis = getJenis(ev);
-                    const color = getJenisColor(jenis);
-                    return `<tr style="background:${i % 2 === 0 ? '#fff' : '#f8f9fc'}">
-                        <td style="${cell}text-align:center;color:#6b7385;">${i + 1}</td>
-                        <td style="${cell}font-weight:600;">${escapeHtml(ev.title)}</td>
-                        <td style="${cell}">${jenis ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px;"></span>${escapeHtml(jenis)}` : '-'}</td>
-                        <td style="${cell}">${ev.allDay ? fmtLong(ev.start) : fmtDateTime(ev.start)}</td>
-                        <td style="${cell}">${ev.end ? (ev.allDay ? fmtLong(displayEnd(ev)) : fmtDateTime(ev.end)) : '-'}</td>
-                    </tr>`;
-                }).join('');
-
-            const printEl = document.createElement('div');
-            printEl.style.cssText = "font-family:'Plus Jakarta Sans',Arial,sans-serif;padding:20px;background:white;color:#1b2333;";
-            printEl.innerHTML = `
-                <div style="background:#1a2e50;color:#fff;border-radius:10px;padding:16px 20px;margin-bottom:16px;">
-                    <div style="font-size:18px;font-weight:800;letter-spacing:.05em;">PLANNER EVENT</div>
-                    <div style="font-size:12px;opacity:.8;">Dinas Kesehatan, Pengendalian Penduduk dan KB</div>
-                </div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:10px;">
-                    <span>Periode: <b>${fmtLong(startDate)}</b> s.d. <b>${fmtLong(endDate)}</b></span>
-                    <span>Total: <b>${filtered.length}</b> jadwal</span>
-                </div>
-                <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
-                    <thead>
-                        <tr style="background:#f1f3f8;color:#1a2e50;">
-                            <th style="padding:9px 10px;width:5%;text-align:center;">No</th>
-                            <th style="padding:9px 10px;width:37%;text-align:left;">Aktivitas / Judul</th>
-                            <th style="padding:9px 10px;width:16%;text-align:left;">Jenis</th>
-                            <th style="padding:9px 10px;width:21%;text-align:left;">Mulai</th>
-                            <th style="padding:9px 10px;width:21%;text-align:left;">Selesai</th>
-                        </tr>
-                    </thead>
-                    <tbody>${rowsHtml}</tbody>
-                </table>
-                <p style="text-align:right;font-size:10px;color:#aaa;margin-top:14px;">Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>`;
-            document.body.appendChild(printEl);
-
-            const opt = {
-                margin: 10,
-                filename: `Jadwal_${startDate}_sd_${endDate}.pdf`,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2, useCORS: true },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            const hexToRgb = (hex) => {
+                const n = parseInt(hex.replace('#', ''), 16);
+                return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
             };
 
-            Modal.fire({ title: 'Menyiapkan PDF...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                Modal.fire('Gagal', 'Library PDF belum termuat. Periksa koneksi internet lalu coba lagi.', 'error');
+                return null;
+            }
 
-            html2pdf().set(opt).from(printEl).save()
-                .then(() => Swal.close())
-                .catch(err => {
-                    console.error(err);
-                    Modal.fire('Gagal', 'PDF tidak dapat dibuat.', 'error');
+            try {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+                const pageW = doc.internal.pageSize.getWidth();
+                const pageH = doc.internal.pageSize.getHeight();
+                const M = 12; // margin
+
+                // Header
+                doc.setFillColor(26, 46, 80);
+                doc.roundedRect(M, M, pageW - M * 2, 20, 2.5, 2.5, 'F');
+                doc.setFillColor(212, 175, 55);
+                doc.rect(M + 6, M + 5, 1.2, 10, 'F');
+                doc.setTextColor(255, 255, 255);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(15);
+                doc.text('PLANNER EVENT', M + 10, M + 9.5);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(9.5);
+                doc.setTextColor(210, 218, 232);
+                doc.text('Dinas Kesehatan, Pengendalian Penduduk dan KB', M + 10, M + 15);
+
+                // Periode & total
+                const infoY = M + 28;
+                doc.setFontSize(9.5);
+                doc.setTextColor(85, 85, 85);
+                doc.text(`Periode: ${fmtLong(startDate)} s.d. ${fmtLong(endDate)}`, M, infoY);
+                doc.text(`Total: ${filtered.length} jadwal`, pageW - M, infoY, { align: 'right' });
+
+                const body = filtered.map((ev, i) => [
+                    String(i + 1),
+                    String(ev.title || ''),
+                    getJenis(ev) || '-',
+                    ev.allDay ? fmtLong(ev.start) : fmtDateTime(ev.start),
+                    ev.end ? (ev.allDay ? fmtLong(displayEnd(ev)) : fmtDateTime(ev.end)) : '-'
+                ]);
+
+                doc.autoTable({
+                    startY: infoY + 4,
+                    margin: { left: M, right: M, top: M, bottom: 16 },
+                    head: [['No', 'Aktivitas / Judul', 'Jenis', 'Mulai', 'Selesai']],
+                    body: body.length ? body : [[{ content: 'Tidak ada jadwal dalam rentang tanggal ini', colSpan: 5, styles: { halign: 'center', textColor: [136, 136, 136] } }]],
+                    theme: 'plain',
+                    styles: { font: 'helvetica', fontSize: 9, cellPadding: { top: 2.6, bottom: 2.6, left: 2.5, right: 2.5 }, textColor: [27, 35, 51], lineColor: [230, 233, 240], lineWidth: { bottom: 0.2 }, valign: 'middle', overflow: 'linebreak' },
+                    headStyles: { fillColor: [241, 243, 248], textColor: [26, 46, 80], fontStyle: 'bold', fontSize: 8.5 },
+                    alternateRowStyles: { fillColor: [248, 249, 252] },
+                    columnStyles: {
+                        0: { cellWidth: 10, halign: 'center', textColor: [107, 115, 133] },
+                        1: { cellWidth: 'auto', fontStyle: 'bold' },
+                        2: { cellWidth: 32, cellPadding: { top: 2.6, bottom: 2.6, left: 6, right: 2.5 } },
+                        3: { cellWidth: 36 },
+                        4: { cellWidth: 36 }
+                    },
+                    // Titik warna jenis kegiatan
+                    didDrawCell: (data) => {
+                        if (data.section !== 'body' || data.column.index !== 2 || !body.length) return;
+                        const jenis = getJenis(filtered[data.row.index]);
+                        if (!jenis) return;
+                        doc.setFillColor(...hexToRgb(getJenisColor(jenis)));
+                        doc.circle(data.cell.x + 3.3, data.cell.y + data.cell.height / 2, 0.9, 'F');
+                    },
+                    // Footer tiap halaman
+                    didDrawPage: () => {
+                        doc.setFont('helvetica', 'normal');
+                        doc.setFontSize(8);
+                        doc.setTextColor(160, 160, 160);
+                        doc.text(`Dicetak pada: ${new Date().toLocaleString('id-ID')}`, M, pageH - 8);
+                        doc.text(`Halaman ${doc.internal.getCurrentPageInfo().pageNumber}`, pageW - M, pageH - 8, { align: 'right' });
+                    }
+                });
+
+                return doc;
+            } catch (err) {
+                console.error(err);
+                Modal.fire('Gagal', 'PDF tidak dapat dibuat.', 'error');
+                return null;
+            }
+        }
+
+        // ================= 6. PENGINGAT SUARA =================
+        const REMINDER_KEY = 'pe_reminder';
+        const NOTIFIED_KEY = 'pe_notified';
+        const START_WINDOW_MS = 2 * 60000;   // jendela pengingat "sedang dimulai"
+        const ALLDAY_HOUR = 7;               // pengingat agenda seharian pukul 07.00
+        let audioCtx = null;
+        let pendingReminders = [];
+
+        function getReminderCfg() {
+            try {
+                const c = JSON.parse(localStorage.getItem(REMINDER_KEY));
+                if (c && typeof c.on === 'boolean' && [15, 30, 60].includes(c.lead)) return c;
+            } catch (_) {}
+            return { on: true, lead: 30 };
+        }
+
+        function setReminderCfg(cfg) {
+            localStorage.setItem(REMINDER_KEY, JSON.stringify(cfg));
+            renderReminderButton();
+        }
+
+        function renderReminderButton() {
+            const cfg = getReminderCfg();
+            document.getElementById('reminder-dot').classList.toggle('on', cfg.on);
+            document.getElementById('btn-reminder').title = cfg.on
+                ? `Pengingat aktif (${cfg.lead} menit sebelum mulai)` : 'Pengingat nonaktif';
+        }
+
+        // Browser mewajibkan interaksi pengguna sebelum audio boleh diputar
+        function unlockAudio() {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            if (!audioCtx) audioCtx = new AC();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+        ['click', 'touchstart', 'keydown'].forEach(evt =>
+            document.addEventListener(evt, unlockAudio, { once: true, passive: true }));
+
+        // Nada "ding-dong" dengan Web Audio API (tanpa file suara)
+        function playChime() {
+            const ctx = unlockAudio();
+            if (!ctx) return;
+            const t0 = ctx.currentTime + 0.05;
+            [[880, 0], [660, 0.32], [880, 0.9], [660, 1.22]].forEach(([freq, at]) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.0001, t0 + at);
+                gain.gain.exponentialRampToValueAtTime(0.35, t0 + at + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.6);
+                osc.connect(gain).connect(ctx.destination);
+                osc.start(t0 + at);
+                osc.stop(t0 + at + 0.65);
+            });
+        }
+
+        function getNotified() {
+            try { return JSON.parse(localStorage.getItem(NOTIFIED_KEY)) || {}; } catch (_) { return {}; }
+        }
+
+        function saveNotified(map) {
+            const cutoff = Date.now() - 2 * DAY_MS;
+            Object.keys(map).forEach(k => { if (map[k] < cutoff) delete map[k]; });
+            localStorage.setItem(NOTIFIED_KEY, JSON.stringify(map));
+        }
+
+        function cekPengingat() {
+            const cfg = getReminderCfg();
+            if (!cfg.on || !eventsData.length) return;
+
+            const now = new Date();
+            const leadMs = cfg.lead * 60000;
+            const notified = getNotified();
+            const due = [];
+
+            eventsData.forEach(ev => {
+                const start = new Date(ev.start);
+                if (isNaN(start)) return;
+                const base = `${ev.id}|${start.getTime()}`;
+
+                if (ev.allDay) {
+                    const at = new Date(start.getFullYear(), start.getMonth(), start.getDate(), ALLDAY_HOUR);
+                    const key = base + '|day';
+                    if (now >= at && now - at < DAY_MS - ALLDAY_HOUR * 3600000 && !notified[key]) {
+                        due.push({ ev, key, kind: 'day' });
+                    }
+                    return;
+                }
+
+                const diff = start - now;
+                if (diff > 0 && diff <= leadMs) {
+                    const key = base + '|soon';
+                    if (!notified[key]) due.push({ ev, key, kind: 'soon', mins: Math.max(1, Math.ceil(diff / 60000)) });
+                } else if (diff <= 0 && -diff < START_WINDOW_MS) {
+                    const key = base + '|start';
+                    if (!notified[key]) due.push({ ev, key, kind: 'start' });
+                }
+            });
+
+            if (due.length) {
+                // Tandai agar tidak bunyi ulang, termasuk setelah halaman dimuat ulang
+                due.forEach(d => { notified[d.key] = Date.now(); });
+                saveNotified(notified);
+                playChime();
+                notifikasiSistem(due);
+                pendingReminders.push(...due);
+            }
+            if (!pendingReminders.length) return;
+
+            // Jangan menimpa dialog yang sedang dipakai pengguna; tampilkan nanti
+            if (Swal.isVisible() || document.querySelector('.modal.show')) return;
+            tampilkanPengingat(pendingReminders);
+            pendingReminders = [];
+        }
+
+        function reminderText(d) {
+            if (d.kind === 'soon') return `Dimulai ${d.mins} menit lagi · ${fmtTime(d.ev.start)}`;
+            if (d.kind === 'start') return `Sedang dimulai · ${fmtTime(d.ev.start)}`;
+            return 'Agenda seharian hari ini';
+        }
+
+        function tampilkanPengingat(list) {
+            const items = list.map(d => `
+                <button type="button" class="agenda-item w-100 text-start" data-id="${escapeHtml(d.ev.id)}">
+                    <span class="dot" style="background:${getJenisColor(getJenis(d.ev))};width:10px;height:10px;border-radius:50%;flex:0 0 auto"></span>
+                    <div class="agenda-body">
+                        <div class="agenda-title">${escapeHtml(d.ev.title)}</div>
+                        <div class="agenda-meta">${escapeHtml(reminderText(d))}</div>
+                    </div>
+                </button>`).join('');
+
+            Modal.fire({
+                icon: 'info',
+                title: list.length > 1 ? `${list.length} Agenda Segera Dimulai` : 'Pengingat Agenda',
+                html: `<div class="d-grid gap-2">${items}</div>`,
+                confirmButtonText: 'Oke',
+                didOpen: (popup) => popup.querySelectorAll('[data-id]').forEach(el =>
+                    el.addEventListener('click', () => { Swal.close(); editDariTabel(el.dataset.id); }))
+            });
+        }
+
+        function notifikasiSistem(list) {
+            if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+            list.forEach(d => {
+                const opts = { body: reminderText(d), tag: d.key, icon: './icon-192.png' };
+                const title = `Pengingat: ${d.ev.title}`;
+                if (navigator.serviceWorker?.controller) {
+                    navigator.serviceWorker.ready.then(r => r.showNotification(title, opts))
+                        .catch(() => { try { new Notification(title, opts); } catch (_) {} });
+                } else {
+                    try { new Notification(title, opts); } catch (_) {}
+                }
+            });
+        }
+
+        function bukaPengaturanPengingat() {
+            unlockAudio();
+            const cfg = getReminderCfg();
+            Modal.fire({
+                title: 'Pengingat Suara',
+                html: `
+                    <div class="text-start">
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" role="switch" id="rem-on" ${cfg.on ? 'checked' : ''}>
+                            <label class="form-check-label" for="rem-on">Aktifkan pengingat agenda</label>
+                        </div>
+                        <label class="form-label" for="rem-lead">Bunyikan pengingat</label>
+                        <select id="rem-lead" class="form-select mb-2">
+                            ${[15, 30, 60].map(m => `<option value="${m}" ${cfg.lead === m ? 'selected' : ''}>${m === 60 ? '1 jam' : m + ' menit'} sebelum mulai</option>`).join('')}
+                        </select>
+                        <div class="small text-muted mb-3">Pengingat berbunyi lagi saat agenda dimulai. Agenda seharian diingatkan pukul 07.00. Pengingat hanya berbunyi selama aplikasi ini terbuka.</div>
+                        <button type="button" id="rem-test" class="btn btn-soft btn-sm">🔊 Tes Suara</button>
+                    </div>`,
+                confirmButtonText: 'Simpan',
+                showCancelButton: true,
+                cancelButtonText: 'Batal',
+                customClass: { confirmButton: 'btn btn-navy px-4', cancelButton: 'btn btn-soft px-4' },
+                didOpen: (popup) => popup.querySelector('#rem-test').addEventListener('click', playChime),
+                preConfirm: () => ({
+                    on: document.getElementById('rem-on').checked,
+                    lead: Number(document.getElementById('rem-lead').value)
                 })
-                .finally(() => printEl.remove());
+            }).then(res => {
+                if (!res.isConfirmed) return;
+                setReminderCfg(res.value);
+                if (res.value.on && 'Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission().catch(() => {});
+                }
+                Toast.fire({ icon: 'success', title: res.value.on ? `Pengingat aktif, ${res.value.lead} menit sebelum mulai` : 'Pengingat dinonaktifkan' });
+                cekPengingat();
+            });
         }
     </script>
 

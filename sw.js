@@ -1,4 +1,4 @@
-const CACHE_NAME = "planner-event-v3";
+const CACHE_NAME = "planner-event-v4";
 
 // File LOKAL yang di-cache saat install
 const urlsToCache = [
@@ -57,6 +57,17 @@ self.addEventListener("fetch", event => {
       return fetch(req)
         .then(res => { putInCache(req, res); return res; })
         .catch(() => cached);
+    })
+  );
+});
+
+// Klik notifikasi pengingat: fokuskan / buka aplikasi
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+      const client = list.find(c => "focus" in c);
+      return client ? client.focus() : self.clients.openWindow("./");
     })
   );
 });
